@@ -1,6 +1,6 @@
 # Deuz SDK examples
 
-Twenty-three runnable apps, each its own npm workspace. Start from the repo root:
+Twenty-four runnable apps, each its own npm workspace. Start from the repo root:
 
 ```sh
 npm install
@@ -37,6 +37,7 @@ Or use the convenience script: `npm run example -- @deuz-examples/01-basic-strea
 | [`21-versioned-memory-context`](./21-versioned-memory-context) | `@deuz-sdk/core/memory/versioned` and `@deuz-sdk/core/context` in a V3 native run (`checkpointVersion: 3`): asserted records that cite their sources, a replayed operation id, a revise and a stale-revision conflict, `recordedAsOf`, memory and working memory placed by the context compiler, a model write through the intent protocol, and a `forget` that redacts the stored context before the resume compiles again | none |
 | [`22-goal-supervisor`](./22-goal-supervisor) | `@deuz-sdk/core/goal/runtime` on one SQLite file: a durable schedule in `Europe/Berlin` caught up into the goal's inbox after a restart, the goal supervisor running a V3 run that waits for an approval (`supervisor.resume`), `verifyGoalAcceptance` in the `verify` hook, and the run's usage charged to the goal once | none |
 | [`23-docker-runner`](./23-docker-runner) | `@deuz-sdk/core/compute/docker` on the pinned alpine image: the sandbox's isolation defaults, a process recorded in SQLite with its output and an artifact, a reconnect that never starts it twice, cancel, `reconcile` and `dispose`; without Docker or the image it prints a skip message and exits 0 | none (needs Docker) |
+| [`24-mcp-floo`](./24-mcp-floo) | the MCP client against Floo's hosted remote server: `createMcpClient` with a Bearer key, `listTools('floo')`, and the live client handed to `generateText` under the `floo` namespace | `FLOO_KEY` + `ANTHROPIC_API_KEY` |
 
 Examples 01–06 call a real provider: each reads its API key from the environment **at the app layer** and passes it explicitly into the provider factory. Without the key, the Node examples exit with a message and the Next.js route answers `500 ANTHROPIC_API_KEY is not set.` Core never reads `process.env`; that is deliberate, and it is why the same code runs unchanged on Node, Deno, Bun, and the edge.
 

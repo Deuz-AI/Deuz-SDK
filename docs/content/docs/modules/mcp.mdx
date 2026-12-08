@@ -20,6 +20,26 @@ const { text } = await generateText({
 
 The loop connects, lists the tools, merges them into `tools`, hot-refreshes on a `tools/list_changed` notification, and closes what it opened when the run ends.
 
+A concrete remote server is [Floo](https://getfloo.com), which builds and runs production web apps with your agent (hosting, Postgres, auth, scheduled jobs and storage, managed through MCP). It takes a Floo API key as a Bearer token:
+
+```ts title="floo.ts"
+import { generateText } from '@deuz-sdk/core';
+
+const { text } = await generateText({
+  model,
+  messages,
+  maxSteps: 6,
+  mcp: [
+    {
+      url: 'https://api.getfloo.com/mcp',
+      headers: { Authorization: `Bearer ${process.env.FLOO_KEY}` },
+    },
+  ],
+});
+```
+
+The runnable version, which connects with `createMcpClient`, lists Floo's tools (`list_orgs`, `list_apps`, `create_app`, `plan_deploy`, `get_logs`, `set_env_var`, and more) and hands the live client to the loop, is [example 24](https://github.com/Deuz-AI/Deuz-SDK/tree/main/examples/24-mcp-floo). Floo's own MCP guide is at https://getfloo.com/docs/guides/mcp.
+
 Beyond tools, a client exposes the server's **resources** and **prompts**, answers server-initiated **elicitation** and **sampling** requests, and advertises **roots** — on MCP **2026-07-28** and on the 2025-11-25 revision alike (see [the two SDK lines](#sdk-lines-and-protocol-revisions-23)). To *publish* tools over MCP instead, see the [MCP server](/docs/modules/mcp-server).
 
 The client is **dual-stack** (2.3). Two official SDKs exist, and both are **lazy optional peers** — imported with a dynamic `import()` only when you actually connect, so the edge bundle never pulls either in unless you use MCP. Install one:
