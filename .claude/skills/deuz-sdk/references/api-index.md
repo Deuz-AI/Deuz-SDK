@@ -1,13 +1,13 @@
 <!-- GENERATED FILE — do not hand-edit.
      regenerate: node packages/core/tooling/skills/generate-api-index.mjs --date YYYY-MM-DD
      source: packages/core/{package.json exports, tsup.config.ts} + src walk (export * followed)
-     verified: 2026-12-13 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3 -->
+     verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3 -->
 
 # API index — every subpath, every export
 
 **Load when:** checking whether a name exists, finding which subpath exports it, or exploring an unfamiliar module.
 
-`@deuz-sdk/core@2.5.0` ships **88 subpaths**; `@deuz-sdk/react`, `@deuz-sdk/ai-sdk-provider`, `@deuz-sdk/mcp-ledger` and `@deuz-sdk/cli` ship one each. Names marked under **Types** are type-only — import them with `import type`, or a bundler-free runtime will crash looking for a value that was erased at compile time.
+`@deuz-sdk/core@2.6.0` ships **88 subpaths**; `@deuz-sdk/react`, `@deuz-sdk/ai-sdk-provider`, `@deuz-sdk/mcp-ledger` and `@deuz-sdk/cli` ship one each. Names marked under **Types** are type-only — import them with `import type`, or a bundler-free runtime will crash looking for a value that was erased at compile time.
 
 If anything here disagrees with `packages/core/package.json` `exports` or `tooling/api-contract.json`, those win — and this file is stale; regenerate it.
 

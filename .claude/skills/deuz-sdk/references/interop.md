@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/mcp/server.ts, packages/core/src/mcp/server-internals.ts,
      packages/core/src/node/mcp-server.ts, packages/core/src/a2a/{index,agent,client,handler,runtime,protocol,errors,task-store,types}.ts,
      docs/content/docs/modules/{mcp-server,a2a}.mdx, docs/content/docs/reference/whats-new-2-5.mdx -->

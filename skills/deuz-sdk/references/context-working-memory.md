@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/context/{index,types,compile,compiler,render,sources,count,defaults}.ts,
      packages/core/src/context/working-memory/{index,types,patch,tools}.ts, packages/core/src/internal/estimate-tokens.ts,
      packages/core/src/rag.ts, packages/core/src/plan.ts, packages/core/src/errors.ts,

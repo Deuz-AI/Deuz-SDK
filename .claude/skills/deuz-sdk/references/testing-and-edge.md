@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/testing.ts, src/internal/eval-suite.ts, src/types/{config,deps,methods,stream,tool}.ts,
      src/internal/resolve-call.ts, src/core/resilience.ts, src/inference/tool-loop.ts, src/{openai,anthropic,edge}.ts,
      tooling/check-runtime-compat.mjs, packages/core/package.json (exports), packages/core/test/{testing,tool-loop}.test.ts,

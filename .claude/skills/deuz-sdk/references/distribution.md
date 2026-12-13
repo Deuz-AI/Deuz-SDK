@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/{tool-search,meter,acp,harness}/*.ts, packages/core/src/errors.ts,
      packages/{cli,ai-sdk-provider,mcp-ledger}/src/*.ts, packages/*/package.json, packages/core/CHANGELOG.md (2.5.0),
      docs/content/docs/modules/{tool-search,meter,acp,harness,cli,ai-sdk-provider,mcp-ledger}.mdx,

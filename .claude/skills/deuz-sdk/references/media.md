@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/image.ts, packages/core/src/speech.ts, packages/core/src/transcription.ts,
      packages/core/src/video.ts, packages/core/src/midjourney.ts, packages/core/src/yunwu.ts,
      packages/core/src/adapters/transcription.ts, packages/core/src/client.ts,

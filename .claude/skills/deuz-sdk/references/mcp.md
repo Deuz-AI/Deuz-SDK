@@ -1,4 +1,4 @@
-<!-- verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-14 against @deuz-sdk/core@2.6.0 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/mcp/index.ts, packages/core/src/mcp/shared.ts, packages/core/src/mcp/resolve.ts,
      packages/core/src/mcp/auth.ts, packages/core/src/mcp/stdio.ts, packages/core/src/mcp/sdk-line.ts,
      packages/core/src/mcp/sdk-v2.ts, packages/core/src/node/mcp.ts, packages/core/src/inference/loop-shared.ts,
