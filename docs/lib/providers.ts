@@ -22,7 +22,7 @@ export type Provider = {
 /**
  * Every built-in provider id, in the order the SDK groups them: dedicated wires
  * first, then OpenAI-compatible cloud hosts, then keyless local hosts, then the
- * embeddings-only Voyage. 28 tiles for 29 ids — `vertex-anthropic` and
+ * embeddings-only Voyage. 29 tiles for 30 ids — `vertex-anthropic` and
  * `vertex-google` share one.
  */
 export const providers: Provider[] = [
@@ -63,6 +63,7 @@ export const providers: Provider[] = [
   { slug: 'nvidia', name: 'NVIDIA NIM', logo: 'nvidia', href: '/docs/providers/compat' },
   { slug: 'sambanova', name: 'SambaNova', logo: 'sambanova', href: '/docs/providers/compat' },
   { slug: 'hyperbolic', name: 'Hyperbolic', logo: 'hyperbolic', href: '/docs/providers/compat' },
+  { slug: 'deeprelay', name: 'DeepRelay', logo: null, textMark: 'DR', href: '/docs/providers/compat' },
   { slug: 'ollama', name: 'Ollama', logo: 'ollama', href: '/docs/providers/local' },
   { slug: 'lmstudio', name: 'LM Studio', logo: 'lmstudio', href: '/docs/providers/local' },
   { slug: 'voyage', name: 'Voyage AI', logo: 'voyage', href: '/docs/providers/voyage' },

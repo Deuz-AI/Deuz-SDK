@@ -677,7 +677,7 @@ export interface ClientConfig {
    * for autocomplete and typo-catching on the ones that existed at 1.0; the
    * index signature (2.0 additive) opens it to everything that came after —
    * the 2.0 provider factories (`ollama`, `perplexity`, `cohere`, `deepinfra`,
-   * `nvidia`, `sambanova`, `hyperbolic`, `lmstudio`, any
+   * `nvidia`, `sambanova`, `hyperbolic`, `lmstudio`, 2.6's `deeprelay`, any
    * `createOpenAICompatible` id) and the modality providers
    * (`elevenlabs`, `deepgram`, …), which resolve their key through the SAME
    * chain and were previously unreachable from a `createClient` config.

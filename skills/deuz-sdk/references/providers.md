@@ -249,6 +249,7 @@ All of these speak Chat Completions and take the same `CompatSettings`: `apiKey`
 | `createNvidia` | `nvidia` | `nvidia` | `https://integrate.api.nvidia.com/v1` | NIM, lower-cased `vendor/model` |
 | `createSambaNova` | `sambanova` | `sambanova` | `https://api.sambanova.ai/v1` | bare CamelCase slugs |
 | `createHyperbolic` | `hyperbolic` | `hyperbolic` | `https://api.hyperbolic.xyz/v1` | `org/Model` slugs |
+| `createDeepRelay` | `deeprelay` | `deeprelay` | `https://api.deeprelay.ai/v1` | `deeprelay/<model>` slugs, no pinned slugs (2.6) |
 | `createOllama` | `ollama` | `ollama` | `http://localhost:11434/v1` | **keyless** (`apiKeyOptional` pinned) |
 | `createLMStudio` | `lmstudio` | `lmstudio` | `http://localhost:1234/v1` | **keyless** (`apiKeyOptional` pinned) |
 | `createAzure` | `azure` | `azure` | deployment-scoped | re-export of `/azure` |

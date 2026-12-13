@@ -19,6 +19,7 @@ import {
   createNvidia,
   createSambaNova,
   createHyperbolic,
+  createDeepRelay,
   createOllama,
   createLMStudio,
   createKimi,
@@ -39,6 +40,7 @@ import {
   nvidia,
   sambanova,
   hyperbolic,
+  deeprelay,
   ollama,
   lmstudio,
   type CompatSettings,
@@ -75,6 +77,8 @@ const FACTORIES: {
   { provider: 'nvidia', create: createNvidia, instance: nvidia },
   { provider: 'sambanova', create: createSambaNova, instance: sambanova },
   { provider: 'hyperbolic', create: createHyperbolic, instance: hyperbolic },
+  // --- 2.6 ---
+  { provider: 'deeprelay', create: createDeepRelay, instance: deeprelay },
   { provider: 'ollama', create: createOllama, instance: ollama },
   { provider: 'lmstudio', create: createLMStudio, instance: lmstudio },
 ];
@@ -129,6 +133,13 @@ describe('providers-compat: streaming round-trip (golden replay)', () => {
       url: 'https://api.deepinfra.com/v1/openai/chat/completions',
     },
     {
+      // 2.6 — namespaced slug goes to the wire verbatim.
+      provider: 'deeprelay',
+      create: createDeepRelay,
+      modelId: 'deeprelay/deepseek-v4.1-flash',
+      url: 'https://api.deeprelay.ai/v1/chat/completions',
+    },
+    {
       // A real key still travels the normal G1 path on a keyless factory.
       provider: 'ollama',
       create: createOllama,
@@ -170,7 +181,7 @@ describe('providers-compat: streaming round-trip (golden replay)', () => {
   });
 });
 
-describe('providers-compat: descriptor shape for all 19 factories', () => {
+describe('providers-compat: descriptor shape for all 20 factories', () => {
   it('returns { provider, modelId, surface: chat_completions } with config attached', () => {
     for (const f of FACTORIES) {
       const model = f.create({ apiKey: 'sk-test', headers: { 'x-tenant': 't1' } })('some-model');

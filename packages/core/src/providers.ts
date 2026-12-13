@@ -6,7 +6,7 @@
  *
  * - **cloud hosts** — Groq, Mistral, DeepSeek, Together, OpenRouter, Cerebras,
  *   Fireworks, Moonshot/Kimi, Qwen, GLM, MiniMax, and 2.0's Perplexity, Cohere,
- *   DeepInfra, NVIDIA NIM, SambaNova, Hyperbolic;
+ *   DeepInfra, NVIDIA NIM, SambaNova, Hyperbolic, and 2.6's DeepRelay;
  * - **keyless local hosts** (2.0) — Ollama and LM Studio, which dial
  *   `localhost` and need no API key at all (see `providers/local.mdx`);
  * - the generic `createOpenAICompatible({ id, … })` (1.9) for any host with no
@@ -70,6 +70,8 @@ export {
   createHyperbolic,
   hyperbolic,
 } from './providers-compat';
+// 2.6 — DeepRelay serverless router.
+export { createDeepRelay, deeprelay } from './providers-compat';
 // 2.0 — keyless local hosts (see `providers/local.mdx`).
 export { createOllama, ollama, createLMStudio, lmstudio } from './providers-compat';
 export { createAzure, azure, type AzureSettings } from './azure';

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — do not hand-edit.
      regenerate: node packages/core/tooling/skills/generate-api-index.mjs --date YYYY-MM-DD
      source: packages/core/{package.json exports, tsup.config.ts} + src walk (export * followed)
-     verified: 2026-11-24 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3 -->
+     verified: 2026-12-13 against @deuz-sdk/core@2.5.0 · api-contract sha256:cd3d4f48e5a3 -->
 
 # API index — every subpath, every export
 
@@ -87,7 +87,7 @@ AWS Bedrock over its OpenAI-compatible endpoint with Bearer keys (no SigV4 SDK).
 
 Every provider factory re-exported, plus the OpenAI-compatible host presets and the registry.
 
-**Values** (46): azure, bedrock, cerebras, cohere, createAzure, createBedrock, createCerebras, createCohere, createDeepInfra, createDeepSeek, createFireworks, createGLM, createGroq, createHyperbolic, createKimi, createLMStudio, createMiniMax, createMistral, createMoonshot, createNvidia, createOllama, createOpenAICompatible, createOpenRouter, createPerplexity, createProviderRegistry, createQwen, createSambaNova, createTogether, deepinfra, deepseek, fireworks, glm, groq, hyperbolic, kimi, lmstudio, minimax, mistral, moonshot, nvidia, ollama, openrouter, perplexity, qwen, sambanova, together
+**Values** (48): azure, bedrock, cerebras, cohere, createAzure, createBedrock, createCerebras, createCohere, createDeepInfra, createDeepRelay, createDeepSeek, createFireworks, createGLM, createGroq, createHyperbolic, createKimi, createLMStudio, createMiniMax, createMistral, createMoonshot, createNvidia, createOllama, createOpenAICompatible, createOpenRouter, createPerplexity, createProviderRegistry, createQwen, createSambaNova, createTogether, deepinfra, deeprelay, deepseek, fireworks, glm, groq, hyperbolic, kimi, lmstudio, minimax, mistral, moonshot, nvidia, ollama, openrouter, perplexity, qwen, sambanova, together
 
 **Types** (6): AzureSettings, BedrockSettings, CompatSettings, CreateProviderRegistryOptions, OpenAICompatibleSettings, ProviderRegistry
 
@@ -843,6 +843,7 @@ Reverse lookup for "which subpath do I import this from?". Root exports are omit
 - `createContextCompiler` — `context`
 - `createDeepgram` — `transcription`
 - `createDeepInfra` — `providers`
+- `createDeepRelay` — `providers`
 - `createDeepSeek` — `providers`
 - `createDeuzStream` — `ui`
 - `createDockerProcessRunner` — `compute/docker`
@@ -1006,6 +1007,7 @@ Reverse lookup for "which subpath do I import this from?". Root exports are omit
 - `csvToText` — `rag`
 - `declaredReceipt` — `meter`
 - `deepinfra` — `providers`
+- `deeprelay` — `providers`
 - `deepseek` — `providers`
 - `DEFAULT_BREAKER_COOLDOWN_MS` — `@deuz-sdk/ai-sdk-provider`
 - `DEFAULT_BREAKER_THRESHOLD` — `@deuz-sdk/ai-sdk-provider`

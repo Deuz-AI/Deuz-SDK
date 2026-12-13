@@ -1,6 +1,6 @@
 ---
 title: OpenAI-compat hosts
-description: Groq, Mistral, DeepSeek, Perplexity, Cohere, Ollama and the other Chat Completions hosts, plus createProviderRegistry.
+description: Groq, Mistral, DeepSeek, Perplexity, Cohere, DeepRelay, Ollama and the other Chat Completions hosts, plus createProviderRegistry.
 ---
 
 Every factory below speaks the OpenAI **Chat Completions** wire (`surface: 'chat_completions'`). Import from [`@deuz-sdk/core/providers`](/docs/installation#subpath-exports) (or the dedicated [`azure`](/docs/providers/azure) / [`bedrock`](/docs/providers/bedrock) subpaths).
@@ -26,6 +26,7 @@ Every factory below speaks the OpenAI **Chat Completions** wire (`surface: 'chat
 | `createNvidia` | `nvidia` | `https://integrate.api.nvidia.com/v1` | NVIDIA NIM |
 | `createSambaNova` | `sambanova` | `https://api.sambanova.ai/v1` | RDU inference |
 | `createHyperbolic` | `hyperbolic` | `https://api.hyperbolic.xyz/v1` | Open models |
+| `createDeepRelay` | `deeprelay` | `https://api.deeprelay.ai/v1` | Serverless router — `deeprelay/<model>` slugs (2.6) |
 | `createOllama` | `ollama` | `http://localhost:11434/v1` | **Keyless** — see [Local models](/docs/providers/local) |
 | `createLMStudio` | `lmstudio` | `http://localhost:1234/v1` | **Keyless** — see [Local models](/docs/providers/local) |
 | `createAzure` | `azure` | deployment-scoped | See [Azure OpenAI](/docs/providers/azure) — `api-key` + `api-version` |
@@ -56,10 +57,26 @@ What the slug *does* change is which row of the [capability registry](/docs/adva
 | `nvidia` | `meta/llama-4-maverick-17b-128e-instruct`, `nvidia/llama-3.3-nemotron-super-49b-v1.5` | NIM slugs are lower-cased `vendor/model` |
 | `sambanova` | `Llama-4-Maverick-17B-128E-Instruct`, `Meta-Llama-3.3-70B-Instruct` | bare CamelCase, no vendor prefix |
 | `hyperbolic` | `Qwen/Qwen3-235B-A22B-Instruct`, `moonshotai/Kimi-K2-Instruct` | `org/Model` |
-| `together`, `openrouter`, `cerebras`, `fireworks` | **none** | Router/aggregator catalogs turn over too fast to pin honestly |
+| `together`, `openrouter`, `cerebras`, `fireworks`, `deeprelay` | **none** | Router/aggregator catalogs turn over too fast to pin honestly |
 | `ollama`, `lmstudio` | **none, deliberately** | The slug is whatever you pulled — see [Local models](/docs/providers/local) |
 
 Every row on the four 2.0 hosts (`deepinfra`, `nvidia`, `sambanova`, `hyperbolic`) carries a `verify slug at publish` marker in the source, for exactly the reason stated there: these vendors rename often, a **stale** key costs nothing (it simply stops matching and you get the fallback), but a **wrong** key would hand out capabilities the model does not have.
+
+### DeepRelay
+
+[DeepRelay](https://deeprelay.ai/docs/guides/coding-agents) serves open models (DeepSeek V4, GLM 5, Kimi K3, …) behind one OpenAI-compatible endpoint. Keys look like `deeprelay_live_…`; the slug keeps its `deeprelay/` namespace and goes to the wire verbatim:
+
+```ts
+import { createDeepRelay } from '@deuz-sdk/core/providers';
+
+const deeprelay = createDeepRelay({
+  apiKey: process.env.DEEPRELAY_API_KEY!,
+  capabilities: { tools: true, reasoning: true, maxOutput: 32_000 },
+});
+const model = deeprelay('deeprelay/deepseek-v4.1-flash');
+```
+
+The catalog is live (`GET https://api.deeprelay.ai/v1/models`), so no slug is pinned — state what you know through `capabilities`. Reasoning arrives as `reasoning_content` and streams as reasoning parts. Optional headers such as `X-Deeprelay-Fallback-Models` go through `headers`.
 
 ### What an unpinned slug gets
 

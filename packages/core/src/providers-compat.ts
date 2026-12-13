@@ -20,6 +20,8 @@ import { InvalidRequestError } from './errors';
  * NVIDIA NIM, SambaNova, Hyperbolic) and two KEYLESS local ones (Ollama, LM
  * Studio), which pin `apiKeyOptional` so an unauthenticated localhost server
  * needs no ceremonial fake key. See `providers/local.mdx`.
+ *
+ * 2.6 adds DeepRelay (serverless open-model router).
  */
 export interface CompatSettings {
   apiKey?: string;
@@ -270,6 +272,21 @@ export function createHyperbolic(settings: CompatSettings = {}): Provider {
   return createCompat('hyperbolic', settings);
 }
 export const hyperbolic: Provider = createHyperbolic();
+
+/**
+ * DeepRelay serverless inference (2.6) — OpenAI Chat Completions-compatible wire
+ * at `https://api.deeprelay.ai/v1`, Bearer `deeprelay_live_…` keys.
+ *
+ * Slugs carry a `deeprelay/` namespace (`deeprelay/deepseek-v4.1-flash`,
+ * `deeprelay/glm-5.4`, `deeprelay/kimi-k3.1-pro`, …) and the catalog is live
+ * (`GET /v1/models`), so — like the other routers — no slug is pinned in the
+ * registry: pass `capabilities` for the one you use. Reasoning text comes back
+ * as `reasoning_content`, which the Chat Completions adapter already reads.
+ */
+export function createDeepRelay(settings: CompatSettings = {}): Provider {
+  return createCompat('deeprelay', settings);
+}
+export const deeprelay: Provider = createDeepRelay();
 
 // --- Keyless local hosts (2.0) -------------------------------------------------
 // Both pin `apiKeyOptional`, so a plain `ollama('qwen3')` against a default

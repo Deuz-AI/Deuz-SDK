@@ -51,6 +51,8 @@ const DEFAULT_BASE_URL: Record<string, string> = {
   nvidia: 'https://integrate.api.nvidia.com/v1',
   sambanova: 'https://api.sambanova.ai/v1',
   hyperbolic: 'https://api.hyperbolic.xyz/v1',
+  // 2.6 — DeepRelay serverless router (`deeprelay/<model>` slugs).
+  deeprelay: 'https://api.deeprelay.ai/v1',
   // Keyless local hosts (see `apiKeyOptional` below). The ports are the
   // upstream defaults; a user on a custom port passes `baseURL`.
   ollama: 'http://localhost:11434/v1',
