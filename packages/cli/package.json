@@ -1,6 +1,6 @@
 {
   "name": "@deuz-sdk/cli",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "The deuz command line: budget meter proxy, ACP agent server and other Deuz SDK entry points.",
   "license": "MIT",
   "author": "Umutcan Edizaslan (U-C4N)",
@@ -58,7 +58,7 @@
     "deuz"
   ],
   "dependencies": {
-    "@deuz-sdk/core": "^2.5.0"
+    "@deuz-sdk/core": "^2.6.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.0",

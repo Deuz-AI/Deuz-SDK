@@ -1,6 +1,6 @@
 {
   "name": "@deuz-sdk/mcp-ledger",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Ready-made MCP server for Deuz budgets, versioned memory and receipts — npx @deuz-sdk/mcp-ledger.",
   "license": "MIT",
   "author": "Umutcan Edizaslan (U-C4N)",
@@ -59,7 +59,7 @@
     "deuz"
   ],
   "dependencies": {
-    "@deuz-sdk/core": "^2.5.0",
+    "@deuz-sdk/core": "^2.6.0",
     "@modelcontextprotocol/server": "^2.3.1"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@deuz-sdk/ai-sdk-provider",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Deuz budgets, fail-over and circuit breaker for Vercel AI SDK models — wrap any AI SDK LanguageModel with a persistent USD ceiling.",
   "license": "MIT",
   "author": "Umutcan Edizaslan (U-C4N)",
@@ -69,7 +69,7 @@
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.20.0",
     "vitest": "^4.0.0",
-    "@deuz-sdk/core": "^2.5.0",
+    "@deuz-sdk/core": "^2.6.0",
     "@ai-sdk/provider": "^4.0.39",
     "ai": "^7.0.180"
   }

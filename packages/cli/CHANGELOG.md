@@ -1,5 +1,12 @@
 # @deuz-sdk/cli
 
+## 2.6.0
+
+### Patch Changes
+
+- Updated dependencies [0a26726]
+  - @deuz-sdk/core@2.6.0
+
 ## 2.5.0
 
 ### Minor Changes

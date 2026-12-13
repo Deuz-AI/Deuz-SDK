@@ -1,5 +1,7 @@
 # @deuz-sdk/ai-sdk-provider
 
+## 2.6.0
+
 ## 2.5.0
 
 ### Minor Changes
