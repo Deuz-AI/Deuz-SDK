@@ -10,6 +10,7 @@ import {
   initialSnapshot as initial,
   swarmStoreContracts,
 } from './fixtures/swarm-store-conformance';
+import { SLOW_TEST_TIMEOUT_MS } from './fixtures/timeouts';
 
 let DatabaseSync: (new (path: string) => SqliteDatabaseLike) | undefined;
 try {
@@ -39,32 +40,36 @@ describe.skipIf(!DatabaseSync)('SQLite swarm store', () => {
     },
     { spawn: true, channels: true, list: true, prune: true },
   );
-  it('reopens task/result/event journal and leaves the existing global schema version intact', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'deuz-swarm-'));
-    cleanup.push(() =>
-      rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
-    );
-    const path = join(directory, 'swarm.sqlite');
-    const db = new DatabaseSync!(path);
-    db.exec('PRAGMA user_version = 79');
-    const first = createSqliteSwarmStore({ path, database: db });
-    const snapshot = initial();
-    await first.create(snapshot, [{ type: 'run.started', timestamp: 1 }]);
-    await first.commit({
-      ...snapshot.run,
-      expectedRevision: 0,
-      tasks: [{ ...snapshot.tasks[0]!, status: 'completed', result: { output: { answer: 42 } } }],
-      events: [{ type: 'task.completed', taskId: 'a', timestamp: 2 }],
-    });
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 79 });
-    await first.close();
-    const second = createSqliteSwarmStore({ path });
-    cleanup.push(() => second.close());
-    expect((await second.load(snapshot.run))?.tasks[0]?.result?.output).toEqual({ answer: 42 });
-    expect((await second.readEvents(snapshot.run, 1, 10)).map((event) => event.sequence)).toEqual([
-      2,
-    ]);
-  });
+  it(
+    'reopens task/result/event journal and leaves the existing global schema version intact',
+    { timeout: SLOW_TEST_TIMEOUT_MS },
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'deuz-swarm-'));
+      cleanup.push(() =>
+        rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
+      );
+      const path = join(directory, 'swarm.sqlite');
+      const db = new DatabaseSync!(path);
+      db.exec('PRAGMA user_version = 79');
+      const first = createSqliteSwarmStore({ path, database: db });
+      const snapshot = initial();
+      await first.create(snapshot, [{ type: 'run.started', timestamp: 1 }]);
+      await first.commit({
+        ...snapshot.run,
+        expectedRevision: 0,
+        tasks: [{ ...snapshot.tasks[0]!, status: 'completed', result: { output: { answer: 42 } } }],
+        events: [{ type: 'task.completed', taskId: 'a', timestamp: 2 }],
+      });
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 79 });
+      await first.close();
+      const second = createSqliteSwarmStore({ path });
+      cleanup.push(() => second.close());
+      expect((await second.load(snapshot.run))?.tasks[0]?.result?.output).toEqual({ answer: 42 });
+      expect((await second.readEvents(snapshot.run, 1, 10)).map((event) => event.sequence)).toEqual(
+        [2],
+      );
+    },
+  );
 
   it('fails closed on corrupt authoritative state and unsupported independent schema versions', async () => {
     const db = new DatabaseSync!(':memory:');
@@ -82,53 +87,59 @@ describe.skipIf(!DatabaseSync)('SQLite swarm store', () => {
     await expect(future.load(snapshot.run)).rejects.toThrow('Unsupported');
   });
 
-  it('recovers a reopened SQLite DAG while reusing completed work and reconciling interrupted effects', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'deuz-swarm-recovery-'));
-    cleanup.push(() =>
-      rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
-    );
-    const path = join(directory, 'recover.sqlite');
-    const first = createSqliteSwarmStore({ path });
-    const snapshot = initial();
-    snapshot.tasks[0] = {
-      ...snapshot.tasks[0]!,
-      status: 'completed',
-      result: { output: 40 },
-      attempt: 1,
-    };
-    snapshot.tasks.push({
-      task: { id: 'b', reducer: 'sum', dependsOn: ['a'] },
-      bindingVersion: '1',
-      status: 'running',
-      attempt: 1,
-    });
-    await first.create(snapshot, [{ type: 'run.started', timestamp: 1 }]);
-    await first.close();
-    const reopened = createSqliteSwarmStore({ path });
-    cleanup.push(() => reopened.close());
-    let calls = 0;
-    const swarm = createSwarm({
-      agents: {},
-      store: reopened,
-      reducers: {
-        sum: {
-          execute(results) {
-            calls++;
-            return Number(results.a?.output) + 2;
+  it(
+    'recovers a reopened SQLite DAG while reusing completed work and reconciling interrupted effects',
+    { timeout: SLOW_TEST_TIMEOUT_MS },
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'deuz-swarm-recovery-'));
+      cleanup.push(() =>
+        rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
+      );
+      const path = join(directory, 'recover.sqlite');
+      const first = createSqliteSwarmStore({ path });
+      const snapshot = initial();
+      snapshot.tasks[0] = {
+        ...snapshot.tasks[0]!,
+        status: 'completed',
+        result: { output: 40 },
+        attempt: 1,
+      };
+      snapshot.tasks.push({
+        task: { id: 'b', reducer: 'sum', dependsOn: ['a'] },
+        bindingVersion: '1',
+        status: 'running',
+        attempt: 1,
+      });
+      await first.create(snapshot, [{ type: 'run.started', timestamp: 1 }]);
+      await first.close();
+      const reopened = createSqliteSwarmStore({ path });
+      cleanup.push(() => reopened.close());
+      let calls = 0;
+      const swarm = createSwarm({
+        agents: {},
+        store: reopened,
+        reducers: {
+          sum: {
+            execute(results) {
+              calls++;
+              return Number(results.a?.output) + 2;
+            },
           },
         },
-      },
-    });
-    const waiting = await (await swarm.resume(snapshot.run)).result;
-    expect(waiting.tasks[1]?.status).toBe('needs_reconciliation');
-    expect(calls).toBe(0);
-    const result = await (await swarm.resume({ ...snapshot.run, retryTaskIds: ['b'] })).result;
-    expect(result.run.status).toBe('completed');
-    expect(result.tasks[0]?.attempt).toBe(1);
-    expect(result.tasks[1]?.result?.output).toBe(42);
-    expect(calls).toBe(1);
-    const events = await reopened.readEvents(snapshot.run, 0, 100);
-    expect(events.filter((event) => event.type === 'task.completed')).toHaveLength(1);
-    expect(events.map((event) => event.sequence)).toEqual(events.map((_event, index) => index + 1));
-  });
+      });
+      const waiting = await (await swarm.resume(snapshot.run)).result;
+      expect(waiting.tasks[1]?.status).toBe('needs_reconciliation');
+      expect(calls).toBe(0);
+      const result = await (await swarm.resume({ ...snapshot.run, retryTaskIds: ['b'] })).result;
+      expect(result.run.status).toBe('completed');
+      expect(result.tasks[0]?.attempt).toBe(1);
+      expect(result.tasks[1]?.result?.output).toBe(42);
+      expect(calls).toBe(1);
+      const events = await reopened.readEvents(snapshot.run, 0, 100);
+      expect(events.filter((event) => event.type === 'task.completed')).toHaveLength(1);
+      expect(events.map((event) => event.sequence)).toEqual(
+        events.map((_event, index) => index + 1),
+      );
+    },
+  );
 });

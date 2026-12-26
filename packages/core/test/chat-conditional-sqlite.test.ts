@@ -39,7 +39,8 @@ const tempFile = (name: string): string => {
   return join(dir, name);
 };
 afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs)
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
 });
 
 for (const fts of [true, false]) {

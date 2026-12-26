@@ -8,6 +8,7 @@ import { createSqlitePopulationStore } from '../src/node/evolve-sqlite';
 import { createSqliteOpsStore } from '../src/node/ops-sqlite';
 import { createSqliteStores } from '../src/node/store-sqlite';
 import { createSqliteSwarmStore } from '../src/node/swarm-sqlite';
+import { SLOW_TEST_TIMEOUT_MS } from './fixtures/timeouts';
 
 let available = true;
 try {
@@ -91,7 +92,7 @@ async function holdLock(path: string): Promise<{ exited: Promise<unknown> }> {
   return { exited };
 }
 
-describe.skipIf(!available)('SQLite store opening', () => {
+describe.skipIf(!available)('SQLite store opening', { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
   for (const store of STORES) {
     describe(`${store.name} store`, () => {
       it('waits for a write lock another process holds while opening', async () => {

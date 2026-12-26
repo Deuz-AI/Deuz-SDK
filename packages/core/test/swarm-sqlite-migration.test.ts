@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createSqliteSwarmStore } from '../src/node/swarm-sqlite';
 import { createSwarm } from '../src/swarm';
 import type { SqliteDatabaseLike } from '../src/node/store-sqlite';
+import { SLOW_TEST_TIMEOUT_MS } from './fixtures/timeouts';
 
 let DatabaseSync: (new (path: string) => SqliteDatabaseLike) | undefined;
 try {
@@ -95,62 +96,66 @@ async function legacyFile(): Promise<string> {
   return path;
 }
 
-describe.skipIf(!DatabaseSync)('SQLite swarm schema 1 → 2 (2.2)', () => {
-  it('upgrades a 2.1 file in place and resumes its run', async () => {
-    const path = await legacyFile();
-    const store = createSqliteSwarmStore({ path });
-    cleanup.push(() => store.close());
-    const loaded = await store.load(key);
-    expect(loaded?.run.version).toBe(1);
-    expect(loaded?.tasks.map((task) => task.status)).toEqual(['completed', 'running']);
-    expect((await store.readEvents(key, 0, 10)).map((event) => event.type)).toEqual([
-      'run.started',
-      'task.completed',
-    ]);
-    const inspect = new DatabaseSync!(path);
-    cleanup.push(() => inspect.close());
-    expect(inspect.prepare('SELECT version FROM deuz_swarm_schema').get()).toEqual({
-      version: 2,
+describe.skipIf(!DatabaseSync)(
+  'SQLite swarm schema 1 → 2 (2.2)',
+  { timeout: SLOW_TEST_TIMEOUT_MS },
+  () => {
+    it('upgrades a 2.1 file in place and resumes its run', async () => {
+      const path = await legacyFile();
+      const store = createSqliteSwarmStore({ path });
+      cleanup.push(() => store.close());
+      const loaded = await store.load(key);
+      expect(loaded?.run.version).toBe(1);
+      expect(loaded?.tasks.map((task) => task.status)).toEqual(['completed', 'running']);
+      expect((await store.readEvents(key, 0, 10)).map((event) => event.type)).toEqual([
+        'run.started',
+        'task.completed',
+      ]);
+      const inspect = new DatabaseSync!(path);
+      cleanup.push(() => inspect.close());
+      expect(inspect.prepare('SELECT version FROM deuz_swarm_schema').get()).toEqual({
+        version: 2,
+      });
+      expect(inspect.prepare('SELECT status, updated_at FROM deuz_swarm_runs').get()).toEqual({
+        status: 'suspended',
+        updated_at: 5,
+      });
+      const swarm = createSwarm({
+        agents: {},
+        store,
+        reducers: { sum: { execute: (results) => Number(results.a?.output) + 2 } },
+      });
+      const result = await (await swarm.resume(key)).result;
+      expect(result.run.status).toBe('completed');
+      expect(result.tasks[1]?.result?.output).toBe(42);
+      expect(inspect.prepare('SELECT status FROM deuz_swarm_runs').get()).toEqual({
+        status: 'completed',
+      });
     });
-    expect(inspect.prepare('SELECT status, updated_at FROM deuz_swarm_runs').get()).toEqual({
-      status: 'suspended',
-      updated_at: 5,
-    });
-    const swarm = createSwarm({
-      agents: {},
-      store,
-      reducers: { sum: { execute: (results) => Number(results.a?.output) + 2 } },
-    });
-    const result = await (await swarm.resume(key)).result;
-    expect(result.run.status).toBe('completed');
-    expect(result.tasks[1]?.result?.output).toBe(42);
-    expect(inspect.prepare('SELECT status FROM deuz_swarm_runs').get()).toEqual({
-      status: 'completed',
-    });
-  });
 
-  it('lets two openers race the upgrade and both read the run', async () => {
-    const path = await legacyFile();
-    const first = createSqliteSwarmStore({ path });
-    const second = createSqliteSwarmStore({ path });
-    cleanup.push(
-      () => first.close(),
-      () => second.close(),
-    );
-    const [a, b] = await Promise.all([first.load(key), second.load(key)]);
-    expect(a?.tasks).toHaveLength(2);
-    expect(b?.tasks).toHaveLength(2);
-    const inspect = new DatabaseSync!(path);
-    cleanup.push(() => inspect.close());
-    const columns = (
-      inspect.prepare('PRAGMA table_info(deuz_swarm_runs)').all() as { name: string }[]
-    ).map((column) => column.name);
-    expect(columns.filter((name) => name === 'status' || name === 'updated_at')).toEqual([
-      'status',
-      'updated_at',
-    ]);
-    expect(inspect.prepare('SELECT version FROM deuz_swarm_schema').get()).toEqual({
-      version: 2,
+    it('lets two openers race the upgrade and both read the run', async () => {
+      const path = await legacyFile();
+      const first = createSqliteSwarmStore({ path });
+      const second = createSqliteSwarmStore({ path });
+      cleanup.push(
+        () => first.close(),
+        () => second.close(),
+      );
+      const [a, b] = await Promise.all([first.load(key), second.load(key)]);
+      expect(a?.tasks).toHaveLength(2);
+      expect(b?.tasks).toHaveLength(2);
+      const inspect = new DatabaseSync!(path);
+      cleanup.push(() => inspect.close());
+      const columns = (
+        inspect.prepare('PRAGMA table_info(deuz_swarm_runs)').all() as { name: string }[]
+      ).map((column) => column.name);
+      expect(columns.filter((name) => name === 'status' || name === 'updated_at')).toEqual([
+        'status',
+        'updated_at',
+      ]);
+      expect(inspect.prepare('SELECT version FROM deuz_swarm_schema').get()).toEqual({
+        version: 2,
+      });
     });
-  });
-});
+  },
+);

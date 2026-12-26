@@ -47,7 +47,8 @@ goalRuntimeStoreContracts('sqlite goal runtime store', ({ clock }) => {
 
 const directories: string[] = [];
 afterAll(async () => {
-  for (const directory of directories) await rm(directory, { recursive: true, force: true });
+  for (const directory of directories)
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
 });
 
 async function databaseFile(): Promise<string> {

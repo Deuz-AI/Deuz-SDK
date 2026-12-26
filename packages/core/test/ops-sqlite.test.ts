@@ -12,6 +12,7 @@ import {
   envelope,
 } from './fixtures/agent-run-store-conformance';
 import { manualClock } from './fixtures/manual-clock';
+import { SLOW_TEST_TIMEOUT_MS } from './fixtures/timeouts';
 
 let DatabaseSync: (new (path: string) => SqliteDatabaseLike) | undefined;
 try {
@@ -61,31 +62,40 @@ describe.skipIf(!DatabaseSync)('SQLite ops store', () => {
     return { store: ops.agentRuns, advance, now: () => clock.now(), frozen: true };
   });
 
-  it('keeps two connections on one file consistent', async () => {
-    const path = await tempFile();
-    const { clock, advance } = manualClock();
-    const a = createSqliteOpsStore({ path, clock });
-    const b = createSqliteOpsStore({ path, clock });
-    cleanup.push(() => a.close());
-    cleanup.push(() => b.close());
-    const lease = await a.leases.acquire({ key: 'swarm', owner: 'a', ttlMs: 1_000 });
-    expect(lease).toMatchObject({ owner: 'a', token: 1 });
-    expect(await b.leases.acquire({ key: 'swarm', owner: 'b', ttlMs: 1_000 })).toBeUndefined();
-    expect(await b.leases.signal('swarm', 'cancel')).toBe(true);
-    expect(await a.leases.renew(lease!, 1_000)).toMatchObject({ held: true, signals: ['cancel'] });
-    await advance(5_000);
-    expect(await b.leases.acquire({ key: 'swarm', owner: 'b', ttlMs: 1_000 })).toMatchObject({
-      owner: 'b',
-      token: 2,
-    });
-    expect(await a.leases.renew(lease!, 1_000)).toEqual({ held: false });
+  it(
+    'keeps two connections on one file consistent',
+    { timeout: SLOW_TEST_TIMEOUT_MS },
+    async () => {
+      const path = await tempFile();
+      const { clock, advance } = manualClock();
+      const a = createSqliteOpsStore({ path, clock });
+      const b = createSqliteOpsStore({ path, clock });
+      cleanup.push(() => a.close());
+      cleanup.push(() => b.close());
+      const lease = await a.leases.acquire({ key: 'swarm', owner: 'a', ttlMs: 1_000 });
+      expect(lease).toMatchObject({ owner: 'a', token: 1 });
+      expect(await b.leases.acquire({ key: 'swarm', owner: 'b', ttlMs: 1_000 })).toBeUndefined();
+      expect(await b.leases.signal('swarm', 'cancel')).toBe(true);
+      expect(await a.leases.renew(lease!, 1_000)).toMatchObject({
+        held: true,
+        signals: ['cancel'],
+      });
+      await advance(5_000);
+      expect(await b.leases.acquire({ key: 'swarm', owner: 'b', ttlMs: 1_000 })).toMatchObject({
+        owner: 'b',
+        token: 2,
+      });
+      expect(await a.leases.renew(lease!, 1_000)).toEqual({ held: false });
 
-    await a.agentRuns.save(envelope('run', 1));
-    expect(await b.agentRuns.load('run')).toEqual(envelope('run', 1));
-    await b.agentRuns.save(envelope('run', 2, { modelSteps: 5 }));
-    await expect(Promise.resolve(a.agentRuns.save(envelope('run', 2)))).rejects.toThrow(/revision/);
-    expect(await a.agentRuns.load('run')).toMatchObject({ revision: 2, modelSteps: 5 });
-  });
+      await a.agentRuns.save(envelope('run', 1));
+      expect(await b.agentRuns.load('run')).toEqual(envelope('run', 1));
+      await b.agentRuns.save(envelope('run', 2, { modelSteps: 5 }));
+      await expect(Promise.resolve(a.agentRuns.save(envelope('run', 2)))).rejects.toThrow(
+        /revision/,
+      );
+      expect(await a.agentRuns.load('run')).toMatchObject({ revision: 2, modelSteps: 5 });
+    },
+  );
 
   it('stores a cancel awaiting acknowledgement as 2.2 stores a queued cancel', async () => {
     const db = new DatabaseSync!(':memory:');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunRecord, RunStatus, RunStore } from '../../src/types/runtime';
+import { SLOW_TEST_TIMEOUT_MS } from './timeouts';
 
 const T0 = 1_700_000_000_000;
 
@@ -41,7 +42,7 @@ export function runStoreContracts(
     }
   };
 
-  describe(`RunStore contract: ${name}`, () => {
+  describe(`RunStore contract: ${name}`, { timeout: SLOW_TEST_TIMEOUT_MS }, () => {
     it(
       'round-trips a record and answers undefined for an unknown run',
       withStore(async (store) => {

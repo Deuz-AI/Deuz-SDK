@@ -46,7 +46,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => upstream.close(() => resolve()));
-  rmSync(tmp, { recursive: true, force: true });
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
 });
 
 function sink(): { stream: PassThrough; text(): string } {

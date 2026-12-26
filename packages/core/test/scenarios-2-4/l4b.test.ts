@@ -35,7 +35,7 @@ async function databaseFile(): Promise<{ path: string; remove(): Promise<void> }
   const directory = await mkdtemp(join(tmpdir(), 'deuz-l4b-'));
   return {
     path: join(directory, 'goals.sqlite'),
-    remove: () => rm(directory, { recursive: true, force: true }),
+    remove: () => rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
   };
 }
 

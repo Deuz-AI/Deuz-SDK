@@ -137,7 +137,9 @@ function crashChild(dir: string): Promise<string> {
   return child;
 }
 const childDir = mkdtempSync(join(tmpdir(), 'deuz-l1b-scenario-'));
-process.on('exit', () => rmSync(childDir, { recursive: true, force: true }));
+process.on('exit', () =>
+  rmSync(childDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 }),
+);
 
 scenario(
   'versioned-memory',
@@ -181,7 +183,7 @@ scenario(
       expect(await reopened.embeddings.active()).toBeUndefined();
       await reopened.close();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
     }
 
     // PostgreSQL: the same on one pinned connection.

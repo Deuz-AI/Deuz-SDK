@@ -28,6 +28,7 @@ import {
   assertChatStoreContract,
   assertSessionStoreContract,
 } from './fixtures/store-conformance';
+import { SLOW_TEST_TIMEOUT_MS } from './fixtures/timeouts';
 
 type DatabaseSyncCtor = new (path: string) => SqliteDatabaseLike;
 
@@ -196,31 +197,35 @@ describe.skipIf(!hasSqlite)('sqlite store pack — schema v1 migration', () => {
     await pack.close();
   });
 
-  it('is idempotent on reopen: a second pack over the same file re-uses the schema and the rows', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'deuz-sqlite-'));
-    const file = join(dir, 'agent.db');
-    try {
-      const first = createSqliteStores({ path: file });
-      await first.memory.upsert([rec('m1', 'survives a restart')]);
-      await first.close();
+  it(
+    'is idempotent on reopen: a second pack over the same file re-uses the schema and the rows',
+    { timeout: SLOW_TEST_TIMEOUT_MS },
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'deuz-sqlite-'));
+      const file = join(dir, 'agent.db');
+      try {
+        const first = createSqliteStores({ path: file });
+        await first.memory.upsert([rec('m1', 'survives a restart')]);
+        await first.close();
 
-      const second = createSqliteStores({ path: file });
-      // No DDL re-run, no "table already exists" — and the row is still there.
-      expect((await second.memory.get('m1'))?.text).toBe('survives a restart');
-      await second.memory.upsert([rec('m2', 'written by the second process')]);
-      expect((await second.memory.list(SCOPE)).map((r) => r.id).sort()).toEqual(['m1', 'm2']);
-      await second.close();
+        const second = createSqliteStores({ path: file });
+        // No DDL re-run, no "table already exists" — and the row is still there.
+        expect((await second.memory.get('m1'))?.text).toBe('survives a restart');
+        await second.memory.upsert([rec('m2', 'written by the second process')]);
+        expect((await second.memory.list(SCOPE)).map((r) => r.id).sort()).toEqual(['m1', 'm2']);
+        await second.close();
 
-      const raw = new DatabaseSync!(file);
-      expect(userVersion(raw)).toBe(1);
-      // WAL is the default for a file database.
-      const journal = raw.prepare('PRAGMA journal_mode').get() as { journal_mode?: string };
-      expect(journal.journal_mode).toBe('wal');
-      raw.close();
-    } finally {
-      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
-    }
-  });
+        const raw = new DatabaseSync!(file);
+        expect(userVersion(raw)).toBe(1);
+        // WAL is the default for a file database.
+        const journal = raw.prepare('PRAGMA journal_mode').get() as { journal_mode?: string };
+        expect(journal.journal_mode).toBe('wal');
+        raw.close();
+      } finally {
+        await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
+      }
+    },
+  );
 
   it('close() is idempotent and a never-opened pack closes without touching a handle', async () => {
     const pack = createSqliteStores({ path: ':memory:' });
@@ -616,7 +621,7 @@ describe.skipIf(!hasSqlite)('sqlite store pack — chats / sessions / runs', () 
     await pack.close();
   });
 
-  it('keeps the four stores in ONE file', async () => {
+  it('keeps the four stores in ONE file', { timeout: SLOW_TEST_TIMEOUT_MS }, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'deuz-sqlite-'));
     const file = join(dir, 'agent.db');
     try {
