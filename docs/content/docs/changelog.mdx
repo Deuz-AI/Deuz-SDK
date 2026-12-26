@@ -6,6 +6,40 @@ icon: History
 
 All notable changes to `@deuz-sdk/core`. The package follows semver: minor versions are additive, the locked 1.0 type surface only changes in a major.
 
+## 2.6.1
+
+Fixes, and the newest Claude models. Upgrade if you run a swarm or call Claude.
+
+- **A swarm starts each task once.** When tasks finished close together, the
+  scheduler could start the next one twice: its agent or reducer ran twice, and
+  so did its tools, a refund for example. Every version since 2.1.0 is affected.
+  → [Swarm](/docs/modules/swarm)
+- **A Claude turn that was cut off runs no tool call.** Claude can stop because
+  its reply does not match your schema, because the context window is full, or at
+  one of your stop sequences in the middle of a call. Those turns ended with
+  `'stop'` and their tool calls ran; they now end with `'length'`, and
+  `stopDetails.type` names the reason.
+  → [When Claude stops early](/docs/providers/anthropic#when-claude-stops-early)
+- **Structured output reads the last text block of a Claude reply.** Every block
+  was joined, so unfinished JSON or a sentence before the answer made a valid
+  answer fail, and `generateObject` paid for a second request before it gave up.
+  → [generateObject](/docs/core/generate-object)
+- **Claude Opus 5.6, Claude Sonnet 5.6 and Claude Fable 5.2** are in the
+  registry, the model profiles and the price table, batch rates included.
+  → [Model profiles](/docs/modules/model-profiles)
+- **Claude Sonnet 5.5 cache reads cost $0.10 per 1M tokens** in the price table,
+  the rate Anthropic bills. It was $0.20, so costs and budgets counted its cached
+  tokens too high. → [Pricing](/docs/modules/pricing)
+
+The Claude changes follow Anthropic's documentation (read 2026-12-26) and are
+tested offline, not against the live API.
+
+## 2.6.0
+
+- **DeepRelay** (`createDeepRelay` in `/providers`), an OpenAI-compatible host
+  that serves open models behind one endpoint.
+  → [DeepRelay](/docs/providers/compat#deeprelay)
+
 ## 2.5.0
 
 **Deuz's budgets, receipts and approvals where developers already work.** A

@@ -1,5 +1,19 @@
 # @deuz-sdk/core
 
+## 2.6.1
+
+### Patch Changes
+
+- **A swarm starts each task once.** When tasks finished close together, the scheduler could start the next one again before its first start was saved. Its agent or reducer then ran twice, tools such as a refund included, and a task cancelled at that moment got two `task.cancelled` events. Short tasks, high concurrency and a slow store made it likelier. Every version since 2.1.0 is affected.
+
+- **A Claude turn that was cut off no longer runs its tool calls.** `stop_reason: 'schema_enforcement_failed'` (models after Claude 5.5: the reply does not match its schema) and `'model_context_window_exceeded'` now end the turn with `finishReason: 'length'`, and so does `'stop_sequence'` when the turn holds a tool call. Before, they ended it with `'stop'` and the calls ran. `stopDetails.type` names the reason, in batch results too.
+
+- **Structured output reads the last text block of a Claude reply.** `generateObject`, `streamObject`, the `output` of a native run and a batch `object` joined every text block, so unfinished JSON or a sentence before the answer made a valid answer fail, and `generateObject` paid for a second request before it gave up. `text-delta` parts name their block in the new optional `id`, from the second block on.
+
+- **Claude Opus 5.6, Claude Sonnet 5.6 and Claude Fable 5.2** have registry, profile and price rows, batch rates included. The loops keep their request prefix stable, as they do for the other models with preserved thinking, and their profile names the default effort: `medium` on Opus and Sonnet, `high` on Fable.
+
+  **Claude Sonnet 5.5 cache reads are priced at $0.10 per 1M tokens** ($0.05 in a batch), the rate Anthropic bills. The table had twice that, so costs and budgets counted its cached tokens too high.
+
 ## 2.6.0
 
 ### Minor Changes

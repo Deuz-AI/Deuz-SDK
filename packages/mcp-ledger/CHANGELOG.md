@@ -1,5 +1,12 @@
 # @deuz-sdk/mcp-ledger
 
+## 2.6.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @deuz-sdk/core@2.6.1
+
 ## 2.6.0
 
 ### Patch Changes
