@@ -224,7 +224,7 @@ function expectTempDirRemoved(): void {
 }
 
 describe('examples/07-native-agent', () => {
-  it('suspends on an approval, resumes the same run, and repairs the output before accepting it', async () => {
+  it('suspends on an approval, resumes the same run, and accepts only the receipt of the approved refund', async () => {
     const lines = await run('07-native-agent');
     const first = section(lines, 1);
     const resumed = section(lines, 2);
@@ -237,9 +237,10 @@ describe('examples/07-native-agent', () => {
 
     // resumeAgent continues the run: the approved tool runs once.
     expect(resumed.match(/\[tool\] refund\(A-17, \$42\) executed/g)).toHaveLength(1);
-    // The first finalization misses a field: a repair, then validation and the verifier accept it.
+    // The first finalization misses a field, so validation asks for a repair. The repaired receipt
+    // has the right shape and amount but names another order, so the verifier sends it back.
     expect(resumed).toMatch(
-      /\[validate\] rejected \{"orderId":"A-17"\}; the engine asks for a repair[\s\S]*\[validate\] accepted[\s\S]*\[verify\] refundedUsd=42: verified/,
+      /\[validate\] rejected \{"orderId":"A-17"\}; the engine asks for a repair[\s\S]*\[verify\] A-18, \$42: rejected[\s\S]*\[verify\] A-17, \$42: verified/,
     );
     // Only `completed` carries the output, validated and typed.
     expect(resumed).toContain('status: completed');

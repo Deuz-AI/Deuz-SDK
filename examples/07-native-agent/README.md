@@ -1,6 +1,6 @@
 # 07 — Native agent
 
-**Shows:** the 2.1 native engine. `runAgent` with a validated structured `output` (a raw JSON Schema plus the `validate` function that certifies it), a `verify` step that checks the answer, and a `needsApproval` tool: the first call returns `status: 'suspended'` with the pending approval, and `resumeAgent` continues the same run from its `AgentRunStore` checkpoint once the approval arrives. The scripted model's first finalization misses a field, so you also watch the engine ask for a repair before it accepts the output.
+**Shows:** the 2.1 native engine. `runAgent` with a validated structured `output` (a raw JSON Schema plus the `validate` function that certifies it), a `verify` step that checks the answer, and a `needsApproval` tool: the first call returns `status: 'suspended'` with the pending approval, and `resumeAgent` continues the same run from its `AgentRunStore` checkpoint once the approval arrives. The scripted model's first finalization misses a field, so you also watch the engine ask for a repair. The repaired receipt has the right shape and the right amount but names another order: only `verify`, which compares both with the approved refund, sends it back.
 
 **Run:** from the repo root, `npm install && npm run build`, then `npm run dev -w @deuz-examples/07-native-agent`. No API key needed; Node ≥ 22.6 for the type stripping.
 

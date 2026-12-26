@@ -24,12 +24,18 @@ const model = createMockModel({
     { text: 'Refund issued for order A-17.' },
     // call 3: finalization. A field is missing, so validation rejects it...
     { text: '{"orderId":"A-17"}' },
-    // call 4: ...and the repair attempt returns the complete object.
+    // call 4: ...the repair is complete, but it names another order. The shape is
+    // right and so is the amount: only the verifier can reject this one...
+    { text: '{"orderId":"A-18","refundedUsd":42,"status":"refunded"}' },
+    // call 5: ...and its feedback gets the receipt of the refund that was approved.
     { text: '{"orderId":"A-17","refundedUsd":42,"status":"refunded"}' },
   ],
 });
 
 type Receipt = { orderId: string; refundedUsd: number; status: 'refunded' };
+
+/** The refund this run is about: a human approves it, and the receipt must match it. */
+const refund = { orderId: 'A-17', amountUsd: 42 };
 
 // The JSON Schema goes on the wire; `validate` is what certifies the value at
 // runtime. A Standard Schema (zod, valibot) can play both roles.
@@ -47,19 +53,23 @@ const output: AgentOutput<Receipt> = {
   },
   validate(value) {
     const receipt = value as Partial<Receipt> | null;
-    if (typeof receipt?.orderId !== 'string' || typeof receipt.refundedUsd !== 'number') {
+    if (
+      typeof receipt?.orderId !== 'string' ||
+      typeof receipt.refundedUsd !== 'number' ||
+      receipt.status !== 'refunded'
+    ) {
       console.log(`   [validate] rejected ${JSON.stringify(value)}; the engine asks for a repair`);
-      throw new Error('expected { orderId, refundedUsd, status }');
+      throw new Error("expected { orderId, refundedUsd, status: 'refunded' }");
     }
     console.log(`   [validate] accepted ${JSON.stringify(value)}`);
-    return { orderId: receipt.orderId, refundedUsd: receipt.refundedUsd, status: 'refunded' };
+    return { orderId: receipt.orderId, refundedUsd: receipt.refundedUsd, status: receipt.status };
   },
 };
 
 const store = createInMemoryAgentRunStore(); // durable: createSqliteOpsStore(...).agentRuns
 const options: AgentRunOptions<Receipt> & { session: AgentRunSession } = {
   model,
-  prompt: 'Order A-17 arrived broken. Refund it, then report the receipt as JSON.',
+  prompt: `Order ${refund.orderId} arrived broken. Refund it, then report the receipt as JSON.`,
   bindingId: 'refunds-v1', // bump it when the tools or the verifier change meaning
   session: { store, runId: 'refund-A-17', scope: 'tenant-a' },
   maxSteps: 6,
@@ -80,13 +90,17 @@ const options: AgentRunOptions<Receipt> & { session: AgentRunSession } = {
     },
   },
   output,
-  // Validation checks the shape; the verifier checks the answer.
-  verify: ({ output: receipt }) => {
-    const ok = receipt.refundedUsd === 42;
-    console.log(`   [verify] refundedUsd=${receipt.refundedUsd}: ${ok ? 'verified' : 'rejected'}`);
+  // Validation checks the shape; the verifier checks the answer. It compares every
+  // field that says what was done: $42 for another order is not this refund.
+  verify: ({ output: { orderId, refundedUsd } }) => {
+    const ok = orderId === refund.orderId && refundedUsd === refund.amountUsd;
+    console.log(`   [verify] ${orderId}, $${refundedUsd}: ${ok ? 'verified' : 'rejected'}`);
     return ok
       ? { status: 'verified' }
-      : { status: 'rejected', feedback: 'The refund must equal the order total, $42.' };
+      : {
+          status: 'rejected',
+          feedback: `The receipt must be for order ${refund.orderId} and $${refund.amountUsd}.`,
+        };
   },
 };
 
