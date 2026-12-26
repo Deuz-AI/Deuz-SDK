@@ -1,6 +1,6 @@
 ---
 title: Pricing & budgets
-description: Estimate GPT-6 Astra, GPT-5.6, Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1 costs from one usage contract. Track live spend and share execution budgets across agents in Deuz SDK 2.3.
+description: Estimate GPT-6 Astra, GPT-5.6, Claude Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2 costs from one usage contract. Track live spend and share execution budgets across agents.
 ---
 
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
@@ -61,29 +61,37 @@ but its usage reports no cache-write counter: the OpenAI adapters report
 </Tab>
 <Tab value="Anthropic">
 
-**Checked October 6, 2026** against Anthropic's Claude API reference.
+**Checked December 26, 2026** against Anthropic's pricing page.
 
 | Model / API ID                                         |  Input | Cache read | Output + reasoning |
 | ------------------------------------------------------ | -----: | ---------: | -----------------: |
+| **Claude Opus 5.6** · `claude-opus-5-6`                |  $4.00 |      $0.20 |             $20.00 |
 | **Claude Opus 5.5** · `claude-opus-5-5`                |  $4.00 |      $0.20 |             $20.00 |
-| **Claude Sonnet 5.5** · `claude-sonnet-5-5`            |  $2.00 |      $0.20 |             $10.00 |
+| **Claude Sonnet 5.6** · `claude-sonnet-5-6`            |  $2.00 |      $0.10 |             $10.00 |
+| **Claude Sonnet 5.5** · `claude-sonnet-5-5`            |  $2.00 |      $0.10 |             $10.00 |
 | **Claude Haiku 5.5** · `claude-haiku-5-5`, up to 100K |  $0.10 |      $0.01 |              $0.50 |
 | **Claude Haiku 5.5** · `claude-haiku-5-5`, above 100K |  $0.50 |      $0.05 |              $2.50 |
+| **Claude Fable 5.2** · `claude-fable-5-2`              |  $8.00 |      $0.20 |             $40.00 |
 | **Claude Fable 5.1** · `claude-fable-5-1`              | $10.00 |      $0.25 |             $50.00 |
 | **Claude Opus 5** · `claude-opus-5`                    |  $5.00 |      $0.50 |             $25.00 |
 | **Claude Sonnet 5** · `claude-sonnet-5`                |  $2.00 |      $0.20 |             $10.00 |
 
 | Cache write | 5-minute retention | 1-hour retention |
 | ----------- | -----------------: | ---------------: |
+| Opus 5.6    |              $5.00 |            $8.00 |
 | Opus 5.5    |              $5.00 |            $8.00 |
+| Sonnet 5.6  |              $2.50 |            $4.00 |
 | Sonnet 5.5  |              $2.50 |            $4.00 |
 | Haiku 5.5   |    $0.125 / $0.625 |    $0.20 / $1.00 |
+| Fable 5.2   |             $10.00 |           $16.00 |
 | Fable 5.1   |             $12.50 |           $20.00 |
 | Opus 5      |              $6.25 |           $10.00 |
 | Sonnet 5    |              $2.50 |            $4.00 |
 
-Cache reads cost 10% of input except on **Opus 5.5 (5%)** and **Fable 5.1
-(2.5%)**, whose rows override the SDK's 10% default. Haiku 5.5 has two cards: a
+Cache reads cost 10% of input except on **Opus and Sonnet 5.5 and 5.6 (5%)**
+and **Fable 5.1 and 5.2 (2.5%)**, whose rows override the SDK's 10% default.
+Until 2.6.1 the Sonnet 5.5 row priced cache reads at 10%, twice what Anthropic
+bills. Haiku 5.5 has two cards: a
 prompt above 100,000 tokens (fresh input, cache reads and cache writes together)
 moves the **whole request** to the higher card. The other models have no
 long-context premium within their 1M context. Claude Sonnet 5 was pinned at
@@ -152,10 +160,10 @@ const usage: Usage = {
 
 priceUsage('gpt-5.6-sol', usage); // $0.108
 priceUsage('gpt-6-astra', usage); // $0.270
-priceUsage('claude-opus-5-5', usage); // $0.104
-priceUsage('claude-sonnet-5-5', usage); // $0.054
+priceUsage('claude-opus-5-6', usage); // $0.104
+priceUsage('claude-sonnet-5-6', usage); // $0.052
 priceUsage('claude-haiku-5-5', usage); // $0.0027
-priceUsage('claude-fable-5-1', usage); // $0.255
+priceUsage('claude-fable-5-2', usage); // $0.204
 ```
 
 For Sol, that is **$0.040 input + $0.060 output (reasoning included) + $0.008
@@ -217,7 +225,7 @@ with paying the full input rate for those tokens. It excludes cache-write costs.
 import { cacheSavings } from '@deuz-sdk/core/pricing';
 
 // Reusing the usage above:
-cacheSavings('claude-fable-5-1', usage); // $0.195
+cacheSavings('claude-fable-5-2', usage); // $0.156
 cacheSavings('gpt-5.6-sol', usage); // $0.072
 ```
 

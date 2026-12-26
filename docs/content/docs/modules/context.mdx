@@ -202,8 +202,8 @@ intact:
   message of each request and never written to history, so the model never
   sees an old version of it.
 - Except on a model that binds preserved thinking to the transcript prefix
-  (Claude Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5). There the provider's
-  prefix rule wins: a step's thinking was generated right after its working
+  (Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Haiku 5.5).
+  There the provider's prefix rule wins: a step's thinking was generated right after its working
   memory block, so a V3 run keeps each step's copy in the history once the
   call succeeded, right after that step's retrieval block, and the bytes before
   every replayed thinking block stay the same. The next request ends with the

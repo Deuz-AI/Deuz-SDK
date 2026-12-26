@@ -123,8 +123,9 @@ The current models:
 
 | Model | `effort.levels` | Default | `'none'` |
 | --- | --- | --- | --- |
-| `claude-fable-5-1` | low … max | — | `'lowest'` |
-| `claude-opus-5-5` | low … max | medium | `'lowest'` |
+| `claude-fable-5-2`, `claude-fable-5-1` | low … max | high | `'lowest'` |
+| `claude-opus-5-6`, `claude-opus-5-5` | low … max | medium | `'lowest'` |
+| `claude-sonnet-5-6` | low … max | medium | `'lowest'` |
 | `claude-sonnet-5-5` | low … max | high | `'thinking-between-tools'` |
 | `claude-haiku-5-5` | low … max | medium | `'thinking-disabled'` |
 | `gpt-6.1-sol` | low … max (`'max'` is sent as `'max'`) | — | `'lowest'` |
@@ -225,17 +226,19 @@ report:
 ## Claude 5.x request rules
 
 These rules are verified against Anthropic's API reference (cached 2026-10-06)
-and are not live-verified. For `claude-fable-5-1`, `claude-opus-5-5`,
-`claude-sonnet-5-5` and `claude-haiku-5-5`:
+and, for the three 2.6.1 models, its migration guides (read 2026-12-26). They
+are not live-verified. For `claude-fable-5-2`, `claude-fable-5-1`,
+`claude-opus-5-6`, `claude-opus-5-5`, `claude-sonnet-5-6`, `claude-sonnet-5-5`
+and `claude-haiku-5-5`:
 
 - Effort rides `output_config.effort`. `thinking.budget_tokens` is never sent.
-- `temperature`, `top_p` and `top_k` are never sent. Fable 5.1 and Opus 5.5
-  reject every value. Sonnet 5.5 and Haiku 5.5 accept only the defaults, and
-  Haiku 5.5 never accepts both together.
+- `temperature`, `top_p` and `top_k` are never sent. The Fable and Opus models
+  reject every value. The Sonnet models and Haiku 5.5 accept only the defaults,
+  and Haiku 5.5 never accepts both together.
 - Structured output uses `output_config.format`. `generateObject` and
   `streamObject` never take the forced-tool strategy on these models.
-- A forced `toolChoice` is sent as `'auto'` on Fable 5.1, Opus 5.5 and Sonnet
-  5.5. Haiku 5.5 accepts it, but skips thinking for that turn.
+- A forced `toolChoice` is sent as `'auto'` on the Fable, Opus and Sonnet
+  models. Haiku 5.5 accepts it, but skips thinking for that turn.
 - Prompt caching, vision, a 1,000,000-token context window and 128,000 output tokens.
 - Any unknown `claude-fable-N`, `claude-opus-N`, `claude-sonnet-N` or
   `claude-haiku-N` with N ≥ 5 (for example `claude-opus-9-9`) gets the
@@ -290,14 +293,16 @@ OpenAI's retention behaviour itself is not live-verified.
 
 ## Current model support
 
-What 2.3 knows about each tracked model. Everything here is pinned in the
+What the SDK knows about each tracked model. Everything here is pinned in the
 registry and is not live-verified. The [support matrix](/docs/reference/support-matrix)
 says how far each row is verified and which offline tests cover it.
 
 | Model | Wire | Status | Notes |
 | --- | --- | --- | --- |
-| `claude-fable-5-1` | Anthropic | stable | Requires 30-day data retention; zero data retention only with Anthropic's approval. |
+| `claude-fable-5-2`, `claude-fable-5-1` | Anthropic | stable | Requires 30-day data retention; zero data retention only with Anthropic's approval. |
+| `claude-opus-5-6` | Anthropic | stable | Requires 30-day data retention; zero data retention only for organizations Anthropic lists as eligible. Thinking cannot be turned off. |
 | `claude-opus-5-5` | Anthropic | stable | Thinking cannot be turned off. |
+| `claude-sonnet-5-6` | Anthropic | stable | Thinking cannot be turned off: `between_tools`, which Sonnet 5.5 accepts, is rejected. |
 | `claude-sonnet-5-5` | Anthropic | stable | Thinking turns off through `between_tools`, at effort high or below. |
 | `claude-haiku-5-5` | Anthropic | stable | Accepts a forced tool choice; no server-side fallback. |
 | `gpt-6.1-sol` | Responses (tools), Chat Completions (no tools) | unknown | A tool request on Chat Completions fails fast with `InvalidRequestError`. |

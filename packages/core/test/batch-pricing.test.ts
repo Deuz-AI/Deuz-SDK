@@ -36,18 +36,21 @@ const MILLION = usage({
 });
 
 /**
- * The Claude rows whose standard rates the Anthropic Claude API reference
- * (cached 2026-10-06) lists. It prices Message Batches at 50% of standard
- * prices, "including cache reads and writes".
+ * The Claude rows whose standard rates Anthropic's pricing page (read
+ * 2026-12-26) lists. It prices Message Batches at 50% of standard prices, and
+ * the cache multipliers stack with that discount.
  */
 const VERIFIED_CLAUDE = [
+  'claude-fable-5-2',
   'claude-fable-5-1',
   'claude-fable-5',
+  'claude-opus-5-6',
   'claude-opus-5-5',
   'claude-opus-5',
   'claude-opus-4-8',
   'claude-opus-4-7',
   'claude-opus-4-6',
+  'claude-sonnet-5-6',
   'claude-sonnet-5-5',
   'claude-sonnet-5',
   'claude-sonnet-4-6',

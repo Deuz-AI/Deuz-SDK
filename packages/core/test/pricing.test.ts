@@ -379,11 +379,31 @@ describe('PRICES 2026-10 rows (F19)', () => {
 
   it.each([
     // input + output + cache read + 5-minute write + 1-hour write, 100k each
-    ['claude-opus-5-5', 3.72], // 0.4 + 2 + 0.02 + 0.5 + 0.8
-    ['claude-sonnet-5-5', 1.87], // 0.2 + 1 + 0.02 + 0.25 + 0.4
-    ['claude-sonnet-5', 1.87],
+    ['claude-fable-5-2', 7.42], // 0.8 + 4 + 0.02 + 1 + 1.6
+    ['claude-opus-5-6', 3.72], // 0.4 + 2 + 0.02 + 0.5 + 0.8
+    ['claude-opus-5-5', 3.72],
+    ['claude-sonnet-5-6', 1.86], // 0.2 + 1 + 0.01 + 0.25 + 0.4
+    ['claude-sonnet-5-5', 1.86],
+    ['claude-sonnet-5', 1.87], // a cache read costs 10% of input here: 0.02
   ])('prices every Anthropic bucket for %s', (model, expected) => {
     expect(priceUsage(model as string, allBuckets)).toBe(expected);
+  });
+
+  it.each([
+    // The share of the input price a cache read costs, per the pricing page's table.
+    ['claude-fable-5-2', 0.025],
+    ['claude-fable-5-1', 0.025],
+    ['claude-opus-5-6', 0.05],
+    ['claude-opus-5-5', 0.05],
+    ['claude-sonnet-5-6', 0.05],
+    ['claude-sonnet-5-5', 0.05],
+    ['claude-haiku-5-5', 0.1],
+    ['claude-opus-5', 0.1],
+    ['claude-sonnet-5', 0.1],
+  ])('%s bills a cache read at %d of its input price, in a batch too (2.6.1)', (id, share) => {
+    const row = PRICES_2026[id as string]!;
+    expect(row.cachedRead! / row.input).toBeCloseTo(share as number, 10);
+    expect(row.batch!.cachedRead! / row.batch!.input).toBeCloseTo(share as number, 10);
   });
 
   it('prices a Haiku 5.5 prompt of up to 100K tokens on the lower card', () => {

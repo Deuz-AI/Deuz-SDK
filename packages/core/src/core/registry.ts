@@ -162,12 +162,13 @@ const CLAUDE_5_EFFORT: readonly EffortLevel[] = ['low', 'medium', 'high', 'xhigh
 
 /**
  * Claude 5.x request rules (2.3, F14). Verified against Anthropic's API
- * reference (cached 2026-10-06), NOT live-verified:
+ * reference (cached 2026-10-06), and for Fable 5.2, Opus 5.6 and Sonnet 5.6
+ * (2.6.1) against their migration guides (read 2026-12-26). NOT live-verified:
  *  - effort rides `output_config.effort` (low…max); `thinking.budget_tokens`
  *    returns 400;
- *  - no sampling parameters: Fable 5.1 / Opus 5.5 reject every value, Sonnet
- *    5.5 / Haiku 5.5 accept only the defaults (Haiku: temperature 1 or top_p
- *    0.99, never both) — so all of them are stripped, and reported;
+ *  - no sampling parameters: the Fable and Opus models reject every value, the
+ *    Sonnet models and Haiku 5.5 accept only the defaults (Haiku: temperature 1
+ *    or top_p 0.99, never both) — so all of them are stripped, and reported;
  *  - structured output via `output_config.format`, prompt caching, vision;
  *  - 1M context / 128K output.
  */
@@ -205,13 +206,32 @@ function claude5FamilyRow(): Row {
 // 2026-current slugs (pinned; adjust at launch). See plan's wire reference.
 const REGISTRY: Record<string, Row> = {
   // --- Anthropic (surface 'anthropic') ---
-  // 2.3 (F14) — the current Claude 5.x ids (see `claude5` for the shared rules).
-  // A forced tool_choice 400s on Fable 5.1 / Opus 5.5 / Sonnet 5.5; Haiku 5.5
-  // accepts it but skips thinking. `effort: 'none'`: Fable 5.1 and Opus 5.5
-  // cannot turn thinking off (→ low); Sonnet 5.5 → `between_tools`, Haiku 5.5
-  // → `disabled`, both only at effort ≤ high, which their defaults satisfy.
-  'claude-fable-5-1': claude5({ forcedToolChoice: false, effortNone: 'lowest' }),
+  // 2.3 (F14), 2.6.1 — the current Claude 5.x ids (see `claude5` for the shared
+  // rules). A forced tool_choice 400s on every Fable, Opus and Sonnet here; Haiku
+  // 5.5 accepts it but skips thinking. `effort: 'none'`: the Fable and Opus models
+  // and Sonnet 5.6 cannot turn thinking off (→ low); Sonnet 5.5 → `between_tools`,
+  // Haiku 5.5 → `disabled`, both only at effort ≤ high, which their defaults satisfy.
+  'claude-fable-5-2': claude5({
+    forcedToolChoice: false,
+    effortNone: 'lowest',
+    effortDefault: 'high',
+  }),
+  'claude-fable-5-1': claude5({
+    forcedToolChoice: false,
+    effortNone: 'lowest',
+    effortDefault: 'high',
+  }),
+  'claude-opus-5-6': claude5({
+    forcedToolChoice: false,
+    effortNone: 'lowest',
+    effortDefault: 'medium',
+  }),
   'claude-opus-5-5': claude5({
+    forcedToolChoice: false,
+    effortNone: 'lowest',
+    effortDefault: 'medium',
+  }),
+  'claude-sonnet-5-6': claude5({
     forcedToolChoice: false,
     effortNone: 'lowest',
     effortDefault: 'medium',

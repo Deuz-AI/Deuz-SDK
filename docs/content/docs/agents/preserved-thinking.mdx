@@ -1,9 +1,9 @@
 ---
 title: Preserved Thinking on Claude 5.x
-description: How the agentic loops keep the system prompt, the tools array and every earlier message byte-identical for Claude Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5, what may still change between requests, and where a conversation can break the prefix.
+description: How the agentic loops keep the system prompt, the tools array and every earlier message byte-identical for Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, and Haiku 5.5, what may still change between requests, and where a conversation can break the prefix.
 ---
 
-Claude Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 keep their thinking from earlier turns, and they **bind each thinking block to the conversation before it**: the top-level `system`, the `tools` array and every earlier message. When a later request replays a block, all three have to reach the API byte-identical, or the block is invalid. On accounts opened from 2026-08-31 an invalid block fails the request with 400; older accounts opt in.
+Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, and Haiku 5.5 keep their thinking from earlier turns, and they **bind each thinking block to the conversation before it**: the top-level `system`, the `tools` array and every earlier message. When a later request replays a block, all three have to reach the API byte-identical, or the block is invalid. On Fable 5.2, Opus 5.6 and Sonnet 5.6 an invalid block fails the request with 400 on every account; on the others it does on accounts opened from 2026-08-31, and older accounts opt in.
 
 Since 2.3 the agentic loops (`generateText` / `streamChat` with tools, `memory`, `chat` or `guardrails`) keep that prefix stable for these models. The Anthropic wire still asks the API to **drop** a mismatched block instead of failing (`thinking.block_binding.prefix_mismatch_behavior: 'drop_block'`, see [Anthropic](/docs/providers/anthropic)), but that is now the safety net for a history edited elsewhere, not the normal path.
 
@@ -13,7 +13,7 @@ The request shapes on this page come from the types of `@anthropic-ai/sdk` 0.133
 
 ## Which requests this applies to
 
-A request is in **stable-prefix mode** when its model is one of the four above, or an unknown `claude-{fable,opus,sonnet,haiku}-N…` id with N ≥ 5 that the registry answers from the Claude 5.x family fallback, on the Anthropic wire (`createAnthropic`, Claude on Vertex). Every other model, older Claude models included, keeps the 2.2 behaviour described on the pages linked below.
+A request is in **stable-prefix mode** when its model is one of those above, or an unknown `claude-{fable,opus,sonnet,haiku}-N…` id with N ≥ 5 that the registry answers from the Claude 5.x family fallback, on the Anthropic wire (`createAnthropic`, Claude on Vertex). Every other model, older Claude models included, keeps the 2.2 behaviour described on the pages linked below.
 
 The wire mapping and the tools array follow the model each call goes to (the run's, a handoff target's, or the one `prepareStep` picked). Memory recall follows the model the run starts with, on every leg: a leg that resumes as a handoff target reads the recall where the first leg put it, so its system prompt stays the one its earlier thinking is bound to. A handoff's instructions follow the target's model, and compaction the active agent's model.
 

@@ -43,7 +43,7 @@ So the loop spends free operations first and reaches for the paid one only when 
 
 ### Claude 5.x compacts simple
 
-A pass for a model that binds its thinking to the transcript prefix — Claude Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5 — does not run these layers. One summary replaces the whole conversation, so no thinking from before it is replayed behind a rewritten prefix; the leading system messages, the later system messages that carry run state and the pending user turn stay. The rest of this section describes the layered pass every other model gets; [simple compaction](/docs/core/compaction#claude-5x-simple-compaction-23) has the details.
+A pass for a model that binds its thinking to the transcript prefix — Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Haiku 5.5 — does not run these layers. One summary replaces the whole conversation, so no thinking from before it is replayed behind a rewritten prefix; the leading system messages, the later system messages that carry run state and the pending user turn stay. The rest of this section describes the layered pass every other model gets; [simple compaction](/docs/core/compaction#claude-5x-simple-compaction-23) has the details.
 
 ### What is never touched, and why
 

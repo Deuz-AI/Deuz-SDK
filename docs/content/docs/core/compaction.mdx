@@ -99,7 +99,7 @@ Regardless of policy, no layer ever touches:
 
 ## Claude 5.x: simple compaction (2.3)
 
-Claude Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 bind every thinking block to the conversation before it: the top-level system, the tools array and every earlier message have to reach the API byte-identical, or the replayed block is invalid ([Preserved thinking](/docs/agents/preserved-thinking)). The layers above edit exactly that prefix: `summarize` replaces the oldest turns and then replays the recent turns with their thinking behind the new summary, and the prune layers rewrite messages in the middle of it.
+Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, and Haiku 5.5 bind every thinking block to the conversation before it: the top-level system, the tools array and every earlier message have to reach the API byte-identical, or the replayed block is invalid ([Preserved thinking](/docs/agents/preserved-thinking)). The layers above edit exactly that prefix: `summarize` replaces the oldest turns and then replays the recent turns with their thinking behind the new summary, and the prune layers rewrite messages in the middle of it.
 
 So when the model being compacted for is one of these (or an unknown `claude-*-5…` id on the family fallback), a pass runs **simple** compaction instead:
 

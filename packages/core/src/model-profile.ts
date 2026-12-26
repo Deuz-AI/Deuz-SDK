@@ -261,6 +261,9 @@ const ANTHROPIC_SOURCE = {
   checkedAt: '2026-10-06',
 } as const;
 
+/** Fable 5.2, Opus 5.6 and Sonnet 5.6 (2.6.1): read in Anthropic's own migration guides. */
+const ANTHROPIC_SOURCE_2_6_1 = { ...ANTHROPIC_SOURCE, checkedAt: '2026-12-26' } as const;
+
 /** The research date of every non-Anthropic fact (roadmap 5.3). */
 const RESEARCHED = '2026-10-09';
 
@@ -271,6 +274,8 @@ const DEEPSEEK_SOURCE = {
 } as const;
 
 const CLAUDE_5_UNSTATED = ['nativePdf', 'audio'] as const;
+const PREFIX_CHECK_ON_EVERY_ACCOUNT =
+  'Editing an earlier turn and replaying thinking after it is rejected (400) on every account.';
 const NO_SAMPLING = {
   accepted: 'none',
   rule: 'temperature, top_p and top_k are rejected (400)',
@@ -308,7 +313,20 @@ const DEEPSEEK_V4_NOTES = [
 // calls resolveModelProfile does not carry them.
 const FACTS: Readonly<Record<string, Facts>> = /* @__PURE__ */ (() => ({
   // --- Anthropic: verified against Anthropic's API reference (cached
-  // 2026-10-06), not live-verified. ---
+  // 2026-10-06; the 2.6.1 rows against the migration guides of 2026-12-26), not
+  // live-verified. ---
+  'claude-fable-5-2': {
+    ...ANTHROPIC_SOURCE_2_6_1,
+    status: 'stable',
+    unknown: CLAUDE_5_UNSTATED,
+    thinking: { mode: 'always', types: ['adaptive'] },
+    sampling: NO_SAMPLING,
+    prefill: 'unsupported',
+    notes: [
+      'Requires 30-day data retention; zero data retention only with Anthropic’s explicit approval.',
+      PREFIX_CHECK_ON_EVERY_ACCOUNT,
+    ],
+  },
   'claude-fable-5-1': {
     ...ANTHROPIC_SOURCE,
     status: 'stable',
@@ -320,6 +338,18 @@ const FACTS: Readonly<Record<string, Facts>> = /* @__PURE__ */ (() => ({
       'Requires 30-day data retention; zero data retention only with Anthropic’s explicit approval.',
     ],
   },
+  'claude-opus-5-6': {
+    ...ANTHROPIC_SOURCE_2_6_1,
+    status: 'stable',
+    unknown: CLAUDE_5_UNSTATED,
+    thinking: { mode: 'always', types: ['adaptive'] },
+    sampling: NO_SAMPLING,
+    prefill: 'unsupported',
+    notes: [
+      'Requires 30-day data retention; zero data retention only for organizations Anthropic lists as eligible.',
+      PREFIX_CHECK_ON_EVERY_ACCOUNT,
+    ],
+  },
   'claude-opus-5-5': {
     ...ANTHROPIC_SOURCE,
     status: 'stable',
@@ -327,6 +357,18 @@ const FACTS: Readonly<Record<string, Facts>> = /* @__PURE__ */ (() => ({
     thinking: { mode: 'always', types: ['adaptive'] },
     sampling: NO_SAMPLING,
     prefill: 'unsupported',
+  },
+  'claude-sonnet-5-6': {
+    ...ANTHROPIC_SOURCE_2_6_1,
+    status: 'stable',
+    unknown: CLAUDE_5_UNSTATED,
+    thinking: { mode: 'always', types: ['adaptive'] },
+    sampling: { accepted: 'defaults-only', rule: 'a non-default sampling value is rejected (400)' },
+    prefill: 'unsupported',
+    notes: [
+      "Thinking cannot be turned off: 'disabled' and Sonnet 5.5's 'between_tools' are both rejected (400).",
+      PREFIX_CHECK_ON_EVERY_ACCOUNT,
+    ],
   },
   'claude-sonnet-5-5': {
     ...ANTHROPIC_SOURCE,

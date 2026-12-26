@@ -193,7 +193,15 @@ const MATRIX: {
   },
 
   // --- Claude 5.x (F14): only output_config.effort — no thinking, no sampling ---
-  ...['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map((id) => ({
+  ...[
+    'claude-fable-5-2',
+    'claude-fable-5-1',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
+  ].map((id) => ({
     label: id,
     make: anthropic(id),
     url: '/v1/messages',
@@ -344,15 +352,18 @@ const MATRIX: {
 ];
 
 describe('request snapshots per model id (2.3 — not live-verified)', () => {
-  it('covers the 16 tracked ids', () => {
+  it('covers the 19 tracked ids', () => {
     const ids = new Set(MATRIX.map((row) => row.label.split(' ')[0]));
     expect([...ids].sort()).toEqual(
       [
         'gpt-6.1-sol',
         'gpt-6-astra',
         'gpt-6-luna',
+        'claude-fable-5-2',
         'claude-fable-5-1',
+        'claude-opus-5-6',
         'claude-opus-5-5',
+        'claude-sonnet-5-6',
         'claude-sonnet-5-5',
         'claude-haiku-5-5',
         'gemini-3.8-flash',
@@ -431,8 +442,15 @@ describe('forced tool choice per model id (2.3, F14 — not live-verified)', () 
     toolChoice: 'required',
   };
 
-  it('Fable 5.1 / Opus 5.5 / Sonnet 5.5 send auto, reported; Haiku 5.5 is forced', async () => {
-    for (const id of ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5']) {
+  it('every current Fable, Opus and Sonnet sends auto, reported; Haiku 5.5 is forced', async () => {
+    for (const id of [
+      'claude-fable-5-2',
+      'claude-fable-5-1',
+      'claude-opus-5-6',
+      'claude-opus-5-5',
+      'claude-sonnet-5-6',
+      'claude-sonnet-5-5',
+    ]) {
       const got = await snapshot(anthropic(id), {}, FORCED);
       expect(got, id).toEqual({
         url: '/v1/messages',

@@ -4,6 +4,7 @@
  * Claude Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 bind each thinking
  * block's signature to the conversation before it; on accounts opened from
  * 2026-08-31 a replayed block whose prefix changed fails the request with 400.
+ * Fable 5.2, Opus 5.6 and Sonnet 5.6 (2.6.1) fail it on every account.
  * Now that every block is replayed (F21), a request that sends thinking back to
  * such a model asks for `thinking.block_binding.prefix_mismatch_behavior:
  * 'drop_block'` (beta `thinking-binding-controls-2026-08-01`), so the API drops
@@ -100,11 +101,14 @@ async function request(
 
 describe('block_binding default: replaying thinking to a binding Claude model', () => {
   it.each([
+    'claude-fable-5-2',
     'claude-fable-5-1',
+    'claude-opus-5-6',
     'claude-opus-5-5',
+    'claude-sonnet-5-6',
     'claude-sonnet-5-5',
     'claude-haiku-5-5',
-    'claude-sonnet-5-6', // the 5.x family fallback: an unknown id gets the 5.x rules
+    'claude-sonnet-6', // the 5.x family fallback: an unknown id gets the 5.x rules
   ])('%s: adaptive thinking with drop_block, under the beta header', async (id) => {
     const { body, headers } = await request(id, REPLAYS);
     expect(body.thinking).toEqual({ type: 'adaptive', block_binding: DROP });
@@ -170,6 +174,11 @@ describe('block_binding default: replaying thinking to a binding Claude model', 
     const haiku = await request('claude-haiku-5-5', REPLAYS, { effort: 'none' });
     expect(haiku.body.thinking).toEqual({ type: 'disabled' });
     expect(haiku.headers['anthropic-beta']).toBeUndefined();
+    // Sonnet 5.6 rejects both: thinking stays on, at the lowest effort, with its binding.
+    const always = await request('claude-sonnet-5-6', REPLAYS, { effort: 'none' });
+    expect(always.body.thinking).toEqual({ type: 'adaptive', block_binding: DROP });
+    expect(always.body.output_config).toEqual({ effort: 'low' });
+    expect(always.headers['anthropic-beta']).toBe(BETA);
   });
 });
 

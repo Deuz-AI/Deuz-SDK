@@ -53,12 +53,12 @@ export interface CompactMessagesDeps {
   onSkip?: (layer: CompactionLayer, reason: string) => void;
   /**
    * The model the compacted history goes to next (2.3). One that binds its
-   * thinking to the transcript prefix — Claude Fable 5.1, Opus 5.5, Sonnet 5.5,
-   * Haiku 5.5 — gets SIMPLE compaction: one summary replaces the whole
-   * conversation (the leading system messages, the system messages after them
-   * and the pending user turn stay), because the keep-tail layers change the
-   * prefix the replayed thinking blocks are bound to. The prune layers do not
-   * run for it. Omitted: the layers as listed.
+   * thinking to the transcript prefix — Claude Fable 5.1 and 5.2, Opus 5.5 and
+   * 5.6, Sonnet 5.5 and 5.6, Haiku 5.5 — gets SIMPLE compaction: one summary
+   * replaces the whole conversation (the leading system messages, the system
+   * messages after them and the pending user turn stay), because the keep-tail
+   * layers change the prefix the replayed thinking blocks are bound to. The
+   * prune layers do not run for it. Omitted: the layers as listed.
    */
   model?: LanguageModel;
 }

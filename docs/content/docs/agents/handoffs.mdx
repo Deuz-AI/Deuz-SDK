@@ -250,7 +250,7 @@ The consequence to plan for: a target with **no** `instructions` strips the run'
 
 ### Claude 5.x: the instructions are appended (2.3)
 
-A target whose model binds thinking to the transcript prefix — Claude Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5, or an unknown `claude-*-5…` id on the family fallback — gets its `instructions` **appended** instead: one `role: 'system'` message right after the transfer's tool result. The run's leading system turn is part of the prefix every earlier thinking block is bound to, so rewriting it would invalidate all of them ([Preserved thinking](/docs/agents/preserved-thinking)).
+A target whose model binds thinking to the transcript prefix — Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, Haiku 5.5, or an unknown `claude-*-5…` id on the family fallback — gets its `instructions` **appended** instead: one `role: 'system'` message right after the transfer's tool result. The run's leading system turn is part of the prefix every earlier thinking block is bound to, so rewriting it would invalidate all of them ([Preserved thinking](/docs/agents/preserved-thinking)).
 
 - The run's own system prompt stays in force; the target's instructions follow it, from the transfer on. A target with **no** `instructions` appends nothing, so the run's system prompt is what it reads.
 - The message stays out of `response.messages` and the chat record, as the rewritten turn does: the next call starts as the root agent, and a specialist's instructions in its history would steer it. It lives in the run's history and checkpoints, so a resume leg keeps it.

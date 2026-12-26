@@ -6,7 +6,9 @@
  * `tools` array and every earlier message must reach the API byte-identical
  * on every later request, or a replayed block is invalid (Anthropic API
  * reference, cached 2026-10-06; on accounts opened from 2026-08-31 the request
- * fails with 400, older accounts opt in). Appended messages, `role: 'system'`
+ * fails with 400, older accounts opt in). Fable 5.2, Opus 5.6 and Sonnet 5.6 do
+ * the same and fail the request on every account (their migration guides, read
+ * 2026-12-26). Appended messages, `role: 'system'`
  * ones included, and every parameter outside system, tools and messages
  * (`max_tokens`, effort, `tool_choice`) may change.
  *
@@ -22,8 +24,11 @@ import { registryMatch } from '../core/registry';
 
 /** The models that bind thinking to the prefix; an unknown 5.x id on the family fallback counts too. */
 const PREFIX_BOUND_MODELS: ReadonlySet<string> = new Set([
+  'claude-fable-5-2',
   'claude-fable-5-1',
+  'claude-opus-5-6',
   'claude-opus-5-5',
+  'claude-sonnet-5-6',
   'claude-sonnet-5-5',
   'claude-haiku-5-5',
 ]);

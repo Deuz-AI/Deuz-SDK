@@ -8,10 +8,10 @@
  * `deps.priceProvider`, but core never imports it and never bills automatically.
  *
  * Prices are USD per 1,000,000 tokens, sourced from public list prices.
- * GPT-6 Astra and GPT-5.6 rates were verified 2026-09-20; the Claude 5.x rows
- * were checked against Anthropic's Claude API reference on 2026-10-06;
- * gpt-6.1-sol carries research-dated (2026-10-09) rates; legacy rows retain
- * their earlier price snapshots. Every row and alias is explicit: an id the
+ * GPT-6 Astra and GPT-5.6 rates were verified 2026-09-20; the Claude rows were
+ * checked against Anthropic's pricing page on 2026-12-26; gpt-6.1-sol carries
+ * research-dated (2026-10-09) rates; legacy rows retain their earlier price
+ * snapshots. Every row and alias is explicit: an id the
  * table does not list prices as `undefined`, never as a related model.
  * They WILL drift — verify against the provider's pricing page before you bill,
  * or pass your own table to `createPriceProvider({ table: customTable })`.
@@ -171,8 +171,17 @@ export const PRICES_2026: PriceTable = {
   // Batches "at 50% of standard prices", "50% off every token in the request,
   // including cache reads and writes", and lists Claude Fable 5.1 at batch
   // $5/$25. Only the rows that reference lists carry one; Opus 4.5 and Sonnet
-  // 4.5 are not in it, so their batch requests are unpriced. Not live-verified.
-  // checkedAt 2026-10-06; cache reads at 5% of input.
+  // 4.5 are not in it, so their batch requests are unpriced. Fable 5.2, Opus 5.6
+  // and Sonnet 5.6 (2.6.1) take theirs from the pricing page. Not live-verified.
+  // checkedAt 2026-12-26; cache reads at 5% of input.
+  'claude-opus-5-6': {
+    input: 4,
+    output: 20,
+    cachedRead: 0.2,
+    cacheWrite: 5,
+    cacheWrite1h: 8,
+    batch: { input: 2, output: 10, cachedRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 },
+  },
   'claude-opus-5-5': {
     input: 4,
     output: 20,
@@ -181,16 +190,25 @@ export const PRICES_2026: PriceTable = {
     cacheWrite1h: 8,
     batch: { input: 2, output: 10, cachedRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 },
   },
-  // checkedAt 2026-10-06.
+  // checkedAt 2026-12-26; cache reads at 5% of input. Until 2.6.1 the Sonnet 5.5
+  // row priced them at 10%, twice what Anthropic bills.
+  'claude-sonnet-5-6': {
+    input: 2,
+    output: 10,
+    cachedRead: 0.1,
+    cacheWrite: 2.5,
+    cacheWrite1h: 4,
+    batch: { input: 1, output: 5, cachedRead: 0.05, cacheWrite: 1.25, cacheWrite1h: 2 },
+  },
   'claude-sonnet-5-5': {
     input: 2,
     output: 10,
-    cachedRead: 0.2,
+    cachedRead: 0.1,
     cacheWrite: 2.5,
     cacheWrite1h: 4,
-    batch: { input: 1, output: 5, cachedRead: 0.1, cacheWrite: 1.25, cacheWrite1h: 2 },
+    batch: { input: 1, output: 5, cachedRead: 0.05, cacheWrite: 1.25, cacheWrite1h: 2 },
   },
-  // checkedAt 2026-10-06. Two cards by prompt length: up to 100K tokens, and above.
+  // checkedAt 2026-12-26. Two cards by prompt length: up to 100K tokens, and above.
   'claude-haiku-5-5': {
     input: 0.1,
     output: 0.5,
@@ -225,7 +243,15 @@ export const PRICES_2026: PriceTable = {
       ],
     },
   },
-  // checkedAt 2026-10-06 (unchanged since 2026-09-20); cache reads at 2.5% of input.
+  // checkedAt 2026-12-26; cache reads at 2.5% of input.
+  'claude-fable-5-2': {
+    input: 8,
+    output: 40,
+    cachedRead: 0.2,
+    cacheWrite: 10,
+    cacheWrite1h: 16,
+    batch: { input: 4, output: 20, cachedRead: 0.1, cacheWrite: 5, cacheWrite1h: 8 },
+  },
   'claude-fable-5-1': {
     input: 10,
     output: 50,
@@ -234,7 +260,7 @@ export const PRICES_2026: PriceTable = {
     cacheWrite1h: 20,
     batch: { input: 5, output: 25, cachedRead: 0.125, cacheWrite: 6.25, cacheWrite1h: 10 },
   },
-  // checkedAt 2026-10-06 (unchanged since 2026-09-20).
+  // checkedAt 2026-12-26 (unchanged since 2026-09-20).
   'claude-opus-5': {
     input: 5,
     output: 25,
@@ -251,7 +277,7 @@ export const PRICES_2026: PriceTable = {
     cacheWrite1h: 20,
     batch: { input: 5, output: 25, cachedRead: 0.5, cacheWrite: 6.25, cacheWrite1h: 10 },
   },
-  // checkedAt 2026-10-06: the reference lists $2/$10. The earlier $3/$15 pin
+  // checkedAt 2026-12-26: the pricing page lists $2/$10. The earlier $3/$15 pin
   // assumed an intro price that the reference no longer shows.
   'claude-sonnet-5': {
     input: 2,

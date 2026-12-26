@@ -41,13 +41,16 @@ const kimi = createKimi({ apiKey: 'k', fetch: noNetwork });
 const glm = createGLM({ apiKey: 'k', fetch: noNetwork });
 const ollama = createOllama({ fetch: noNetwork });
 
-/** The 16 ids roadmap 5.1 tracks, each on the wire its section names first. */
+/** The 16 ids roadmap 5.1 tracks and the Claude ids 2.6.1 added, each on its first wire. */
 const TRACKED: [string, LanguageModel][] = [
   ['gpt-6.1-sol', responses('gpt-6.1-sol')],
   ['gpt-6-astra', responses('gpt-6-astra')],
   ['gpt-6-luna', responses('gpt-6-luna')],
+  ['claude-fable-5-2', anthropic('claude-fable-5-2')],
   ['claude-fable-5-1', anthropic('claude-fable-5-1')],
+  ['claude-opus-5-6', anthropic('claude-opus-5-6')],
   ['claude-opus-5-5', anthropic('claude-opus-5-5')],
+  ['claude-sonnet-5-6', anthropic('claude-sonnet-5-6')],
   ['claude-sonnet-5-5', anthropic('claude-sonnet-5-5')],
   ['claude-haiku-5-5', anthropic('claude-haiku-5-5')],
   ['gemini-3.8-flash', native('gemini-3.8-flash')],
@@ -61,13 +64,22 @@ const TRACKED: [string, LanguageModel][] = [
   ['Qwen/Qwen3-Coder-Next', ollama('Qwen/Qwen3-Coder-Next')],
 ];
 
-const CLAUDE_5 = ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+/** The Claude 5.x ids and the day their facts were read. */
+const CLAUDE_5: [string, string][] = [
+  ['claude-fable-5-2', '2026-12-26'],
+  ['claude-fable-5-1', '2026-10-06'],
+  ['claude-opus-5-6', '2026-12-26'],
+  ['claude-opus-5-5', '2026-10-06'],
+  ['claude-sonnet-5-6', '2026-12-26'],
+  ['claude-sonnet-5-5', '2026-10-06'],
+  ['claude-haiku-5-5', '2026-10-06'],
+];
 const ALL_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 const clampsOf = (profile: ModelProfile, setting: string) =>
   profile.clamps.filter((c) => c.setting === setting);
 
-describe('resolveModelProfile: the 16 tracked ids (2.3, roadmap 5.1/5.4)', () => {
+describe('resolveModelProfile: the tracked ids (2.3, roadmap 5.1/5.4; 2.6.1)', () => {
   it('each resolves to a pinned profile with its source and check date — never live-verified', () => {
     for (const [id, model] of TRACKED) {
       const profile = resolveModelProfile(model);
@@ -77,7 +89,7 @@ describe('resolveModelProfile: the 16 tracked ids (2.3, roadmap 5.1/5.4)', () =>
       expect(profile.protocol, id).toBe(model.surface);
       expect(profile.liveVerified, id).toBe(false);
       expect(profile.sourceUrl, id).toMatch(/^https:\/\//);
-      expect(profile.checkedAt, id).toMatch(/^2026-10-0[69]$/);
+      expect(profile.checkedAt, id).toMatch(/^2026-(10-0[69]|12-26)$/);
     }
   });
 
@@ -105,12 +117,12 @@ describe('resolveModelProfile: the 16 tracked ids (2.3, roadmap 5.1/5.4)', () =>
   });
 });
 
-describe('Claude 5.x profiles (verified against Anthropic’s API reference, cached 2026-10-06)', () => {
+describe('Claude 5.x profiles (read in Anthropic’s documentation, not live-verified)', () => {
   it('limits, status and the shared request rules', () => {
-    for (const id of CLAUDE_5) {
+    for (const [id, checkedAt] of CLAUDE_5) {
       const profile = resolveModelProfile(anthropic(id));
       expect(profile.status, id).toBe('stable');
-      expect(profile.checkedAt, id).toBe('2026-10-06');
+      expect(profile.checkedAt, id).toBe(checkedAt);
       expect(profile.limits, id).toEqual({
         contextWindow: 1_000_000,
         maxOutput: 128_000,
@@ -147,17 +159,33 @@ describe('Claude 5.x profiles (verified against Anthropic’s API reference, cac
   });
 
   it("per model: thinking modes, the 'none' mapping, sampling rule, forced tool_choice", () => {
-    const fable = resolveModelProfile(anthropic('claude-fable-5-1'));
-    expect(fable.thinking).toMatchObject({ mode: 'always', types: ['adaptive'] });
-    expect(fable.effort.none).toBe('lowest');
-    expect(fable.sampling.accepted).toBe('none');
-    expect(fable.forcedToolChoice).toBe('unsupported');
+    for (const id of ['claude-fable-5-2', 'claude-fable-5-1']) {
+      const fable = resolveModelProfile(anthropic(id));
+      expect(fable.thinking, id).toMatchObject({ mode: 'always', types: ['adaptive'] });
+      expect(fable.effort, id).toMatchObject({ none: 'lowest', default: 'high' });
+      expect(fable.sampling.accepted, id).toBe('none');
+      expect(fable.forcedToolChoice, id).toBe('unsupported');
+      expect(fable.notes.join(' '), id).toContain('30-day data retention');
+    }
 
-    const opus = resolveModelProfile(anthropic('claude-opus-5-5'));
-    expect(opus.thinking).toMatchObject({ mode: 'always', types: ['adaptive'] });
-    expect(opus.effort).toMatchObject({ none: 'lowest', default: 'medium' });
-    expect(opus.sampling.accepted).toBe('none');
-    expect(opus.forcedToolChoice).toBe('unsupported');
+    for (const id of ['claude-opus-5-6', 'claude-opus-5-5']) {
+      const opus = resolveModelProfile(anthropic(id));
+      expect(opus.thinking, id).toMatchObject({ mode: 'always', types: ['adaptive'] });
+      expect(opus.effort, id).toMatchObject({ none: 'lowest', default: 'medium' });
+      expect(opus.sampling.accepted, id).toBe('none');
+      expect(opus.forcedToolChoice, id).toBe('unsupported');
+    }
+    // Opus 5.6 is the first Opus that asks for it.
+    expect(resolveModelProfile(anthropic('claude-opus-5-6')).notes.join(' ')).toContain(
+      '30-day data retention',
+    );
+
+    // Sonnet 5.6 thinks on every request: Sonnet 5.5's `between_tools` is a 400 there.
+    const sonnet56 = resolveModelProfile(anthropic('claude-sonnet-5-6'));
+    expect(sonnet56.thinking).toMatchObject({ mode: 'always', types: ['adaptive'] });
+    expect(sonnet56.effort).toMatchObject({ none: 'lowest', default: 'medium' });
+    expect(sonnet56.sampling.accepted).toBe('defaults-only');
+    expect(sonnet56.forcedToolChoice).toBe('unsupported');
 
     const sonnet = resolveModelProfile(anthropic('claude-sonnet-5-5'));
     expect(sonnet.thinking).toMatchObject({

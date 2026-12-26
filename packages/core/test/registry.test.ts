@@ -75,12 +75,22 @@ describe('registry: 2026-07 Anthropic catalog', () => {
 // ===================================================================
 // 2.3 (F14) — Claude 5.x rows. Verified against Anthropic's API reference
 // (cached 2026-10-06), NOT live-verified: these pin what the SDK sends.
+// 2.6.1 — Fable 5.2, Opus 5.6 and Sonnet 5.6, from their migration guides
+// (read 2026-12-26), not live-verified either.
 // ===================================================================
 
 describe('registry: Claude 5.x (2.3, F14)', () => {
-  const CLAUDE_5 = ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+  const CLAUDE_5 = [
+    'claude-fable-5-2',
+    'claude-fable-5-1',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
+  ];
 
-  it('the four current ids are known rows with the Claude 5.x request rules', () => {
+  it('the current ids are known rows with the Claude 5.x request rules', () => {
     for (const id of CLAUDE_5) {
       const caps = getCapabilities(anthropic(id));
       expect(caps.known, id).toBe(true);
@@ -98,19 +108,27 @@ describe('registry: Claude 5.x (2.3, F14)', () => {
     }
   });
 
-  it('forced tool_choice: rejected by Fable 5.1 / Opus 5.5 / Sonnet 5.5, accepted by Haiku 5.5', () => {
-    for (const id of ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5']) {
+  it('forced tool_choice: rejected by every current Fable, Opus and Sonnet, accepted by Haiku 5.5', () => {
+    for (const id of CLAUDE_5.filter((id) => id !== 'claude-haiku-5-5')) {
       expect(getCapabilities(anthropic(id)).forcedToolChoice, id).toBe(false);
     }
     expect(getCapabilities(anthropic('claude-haiku-5-5')).forcedToolChoice).toBe(true);
   });
 
   it("effort 'none' maps per model; documented defaults are recorded", () => {
-    expect(getCapabilities(anthropic('claude-fable-5-1')).effortNone).toBe('lowest');
-    expect(getCapabilities(anthropic('claude-opus-5-5'))).toMatchObject({
-      effortNone: 'lowest',
-      effortDefault: 'medium',
-    });
+    for (const id of ['claude-fable-5-2', 'claude-fable-5-1']) {
+      expect(getCapabilities(anthropic(id)), id).toMatchObject({
+        effortNone: 'lowest',
+        effortDefault: 'high',
+      });
+    }
+    // Sonnet 5.6 lost the `between_tools` switch of Sonnet 5.5: thinking is always on.
+    for (const id of ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6']) {
+      expect(getCapabilities(anthropic(id)), id).toMatchObject({
+        effortNone: 'lowest',
+        effortDefault: 'medium',
+      });
+    }
     expect(getCapabilities(anthropic('claude-sonnet-5-5'))).toMatchObject({
       effortNone: 'thinking-between-tools',
       effortDefault: 'high',
@@ -135,12 +153,7 @@ describe('registry: Claude 5.x (2.3, F14)', () => {
 
   it('family fallback: an unknown claude-{fable,opus,sonnet,haiku}-N (N >= 5) gets the 5.x rules', () => {
     const logger: Logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    for (const id of [
-      'claude-opus-9-9',
-      'claude-sonnet-6',
-      'claude-haiku-5-7',
-      'claude-fable-5-2',
-    ]) {
+    for (const id of ['claude-opus-9-9', 'claude-sonnet-6', 'claude-haiku-5-7', 'claude-fable-6']) {
       const caps = getCapabilities(anthropic(id), logger);
       expect(caps.known, id).toBe(false); // still a fallback — the unknown-model warning fires
       expect(caps, id).toMatchObject({
