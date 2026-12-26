@@ -759,6 +759,12 @@ export function createSwarm(options: SwarmOptions): Swarm {
 
     async function drive(): Promise<SwarmSnapshot> {
       const running = new Set<Promise<void>>();
+      // The tasks this executor took up (2.6.1). A record says `pending` until the
+      // commit that starts its task lands, and other tasks can finish before that:
+      // going by the record alone would start the same task again.
+      const started = new Set<string>();
+      const waiting = (record: SwarmTaskRecord) =>
+        record.status === 'pending' && !started.has(record.task.id);
       try {
         // A crash between a terminal commit and its compaction, or a 2.1 run.
         for (const record of records.values())
@@ -768,7 +774,7 @@ export function createSwarm(options: SwarmOptions): Swarm {
           const changed: SwarmTaskRecord[] = [];
           const controlEvents: SwarmEventInput[] = [];
           for (const record of records.values()) {
-            if (record.status !== 'pending') continue;
+            if (!waiting(record)) continue;
             // Only hard dependencies block; a soft one just has to settle (2.2).
             const blocked = (record.task.dependsOn ?? []).some((dep) =>
               ['failed', 'blocked', 'cancelled'].includes(records.get(dep)!.status),
@@ -789,7 +795,7 @@ export function createSwarm(options: SwarmOptions): Swarm {
           for (const record of records.values()) {
             if (running.size >= concurrency || snapshot.run.cancelRequested || draining) break;
             if (
-              record.status !== 'pending' ||
+              !waiting(record) ||
               !(record.task.dependsOn ?? []).every(
                 (dep) => records.get(dep)!.status === 'completed',
               ) ||
@@ -798,6 +804,7 @@ export function createSwarm(options: SwarmOptions): Swarm {
               continue;
             // Reserve a slot synchronously; executeTask's first queued commit precedes its effect.
             // The slot frees only after the finished task's accounting has folded.
+            started.add(record.task.id);
             const pending = executeTask(record).then(async () => {
               if (TERMINAL.has(records.get(record.task.id)!.status))
                 await compactTask(record.task.id);

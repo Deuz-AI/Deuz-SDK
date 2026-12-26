@@ -5,8 +5,8 @@ description: A fixed DAG of native agents and reducers with bounded concurrency,
 
 `createSwarm` executes a fixed directed acyclic graph of agent tasks and reducers.
 The scheduler persists a task's dispatch before starting its work and commits task
-results and control events atomically. Execution continues without an event
-subscriber.
+results and control events atomically. One executor never starts a task twice
+(2.6.1). Execution continues without an event subscriber.
 
 ## Run a DAG in memory
 
