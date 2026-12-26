@@ -89,6 +89,10 @@ A hard transport error (an `error` part on the underlying stream) is thrown imme
 
 A refused request (`finishReason: 'content_filter'`, such as Anthropic's `stop_reason: 'refusal'` or an OpenAI `refusal`) rarely returns JSON that matches the schema, so it usually ends in `NoObjectGeneratedError` after the repair attempt. Since 2.3 the error says why: its `finishReason` and `stopDetails` are the last attempt's, so a refusal arrives as `'content_filter'` with the provider's explanation (Anthropic's category and explanation, or the OpenAI refusal text). [streamObject](/docs/core/stream-object) resolves the same `finishReason` and `stopDetails` before validation, even when `object` rejects.
 
+A Claude reply can hold several text blocks, for example around a web search or a server-side fallback. The object is read from the last one (2.6.1): an earlier block can be unfinished JSON.
+
+A Claude model after 5.5 can also stop because its answer does not match your schema (`stop_reason: 'schema_enforcement_failed'`). `generateObject` discards that answer and sends the request once more, which can succeed. If it fails again, the error carries `finishReason: 'length'` and `stopDetails: { type: 'schema_enforcement_failed' }` (2.6.1): check that the schema allows what the prompt asks for, for example by making a value the source may lack optional or nullable.
+
 ## Gemini schema conversion
 
 Gemini's native `generateContent` wire (`createGoogleNative`) does not accept full JSON Schema. `src/schema/gemini.ts` (`toGeminiSchema`) converts the JSON Schema into Gemini's restricted OpenAPI-subset dialect before it goes on the wire. Things to know:

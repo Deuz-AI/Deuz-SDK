@@ -80,9 +80,15 @@ export interface CallWarning {
  * both surfaced as `finishReason: 'content_filter'`. The raw provider data also
  * stays on finish parts as `providerMetadata.anthropic.stop_details` or
  * `providerMetadata.openai.refusal`.
+ *
+ * With `finishReason: 'length'` it names a Claude stop that was not the output
+ * limit (2.6.1), as `{ type: <stop_reason> }`: `'schema_enforcement_failed'`
+ * (discard the reply and send the request again),
+ * `'model_context_window_exceeded'`, or `'stop_sequence'` inside a tool call. The
+ * finish part keeps it as `providerMetadata.anthropic.stop_reason`.
  */
 export interface StopDetails {
-  /** What the detail explains, e.g. `'refusal'`. Treat unknown values defensively. */
+  /** What the detail explains, e.g. `'refusal'` or `'schema_enforcement_failed'`. Treat unknown values defensively. */
   type: string;
   /** Provider category, when given (Anthropic refusal categories such as `'cyber'`). */
   category?: string | null;

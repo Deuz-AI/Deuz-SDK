@@ -12,6 +12,12 @@ export interface TextDeltaPart {
   type: 'text-delta';
   text: string;
   /**
+   * The text block this delta belongs to (2.6.1 additive), set from the second
+   * text block of a Claude reply on: a new `id` opens the next block. Plain text
+   * is every block joined; a structured answer is the last one.
+   */
+  id?: string;
+  /**
    * Provider round-trip data for the text this delta belongs to (2.3
    * additive), e.g. a Gemini `{ google: { thoughtSignature } }` on a plain
    * text part. Echoed back on the next turn; never display content.

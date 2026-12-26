@@ -70,6 +70,29 @@ describe('NoObjectGeneratedError carries the last attempt’s stop', () => {
     expect(error.stopDetails).toBeUndefined();
   });
 
+  it('generateObject: output that does not match the schema is asked for again, then named', async () => {
+    // The two attempts are the same request: the unusable reply is not sent back (2.6.1).
+    const failed = turn('{"answer": "par', 'schema_enforcement_failed');
+    const error = await generateObject({
+      model: claude(failed, failed),
+      messages,
+      schema: OBJ,
+      mode: 'json',
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NoObjectGeneratedError);
+    expect(error).toMatchObject({
+      finishReason: 'length',
+      stopDetails: { type: 'schema_enforcement_failed' },
+    });
+    const { object, finishReason } = await generateObject({
+      model: claude(failed, turn('{"answer": "Paris"}', 'end_turn')),
+      messages,
+      schema: OBJ,
+      mode: 'json',
+    });
+    expect({ object, finishReason }).toEqual({ object: { answer: 'Paris' }, finishReason: 'stop' });
+  });
+
   it('streamObject: the rejected object promise carries the same fields', async () => {
     const result = streamObject({
       model: claude(turn('I can’t help with that.', 'refusal', REFUSAL)),

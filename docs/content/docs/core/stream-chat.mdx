@@ -105,7 +105,7 @@ interface StreamChatResult {
 - **`fullStream`** — the full canonical delta stream of `StreamPart`. Errors surface as an `error` part, not a throw.
 - **`usage`** — resolves once with the final `Usage` breakdown (input / output / reasoning / cache tokens). `totalTokens` is the provider's own total where one exists, not `input + output` — on a thinking model those differ substantially.
 - **`finishReason`** — resolves with `'stop' | 'length' | 'tool_calls' | 'content_filter' | 'error' | 'aborted'`.
-- **`stopDetails`** (2.3) — resolves with the provider's explanation of the stop when it gave one, else `undefined`. That is Anthropic's `stop_details` on a refusal, or an OpenAI refusal (`{ type: 'refusal', explanation }`, the refusal text), both with `finishReason: 'content_filter'` and normalized to `{ type, category?, explanation? }`; the raw data also stays on the `finish` part's `providerMetadata` (`anthropic.stop_details`, `openai.refusal`). It settles with `finishReason`: `undefined` when you aborted, rejected when the call failed. A run with `tools` reports its last step's.
+- **`stopDetails`** (2.3) — resolves with the provider's explanation of the stop when it gave one, else `undefined`. That is Anthropic's `stop_details` on a refusal, or an OpenAI refusal (`{ type: 'refusal', explanation }`, the refusal text), both with `finishReason: 'content_filter'` and normalized to `{ type, category?, explanation? }`; the raw data also stays on the `finish` part's `providerMetadata` (`anthropic.stop_details`, `openai.refusal`). Since 2.6.1 it also names a [Claude stop that cut the turn short](/docs/providers/anthropic#when-claude-stops-early) for a reason other than the output limit, as `{ type: 'schema_enforcement_failed' }` with `finishReason: 'length'`. It settles with `finishReason`: `undefined` when you aborted, rejected when the call failed. A run with `tools` reports its last step's.
 
 ```ts title="refusal.ts"
 const result = streamChat({ model, prompt: 'Write a port scanner.' });
@@ -214,7 +214,7 @@ Both may be consumed at the same time — see [Multiple consumers](#multiple-con
 
 | `type` | Shape | Emitted |
 | --- | --- | --- |
-| `text-delta` | `{ text, providerMetadata? }` | Assistant text fragment. `providerMetadata` (2.3) carries round-trip data such as a Gemini text part's `thoughtSignature`. |
+| `text-delta` | `{ text, id?, providerMetadata? }` | Assistant text fragment. `id` (2.6.1) names the text block, from the second block of a Claude reply on. `providerMetadata` (2.3) carries round-trip data such as a Gemini text part's `thoughtSignature`. |
 | `reasoning-delta` | `{ text, signature?, encrypted?, id?, redacted?, source? }` | Extended-thinking / reasoning fragment of one block: deltas sharing an `id` (2.3) build one block, a new `id` opens the next. When `encrypted` or `redacted` is true, `text` is an opaque payload (an OpenAI encrypted item, an Anthropic redacted thinking block) — do **not** render it as thinking text. `source` (2.3) is the provider family that produced it. See [Reasoning parts](/docs/core/messages#reasoning-parts). |
 | `tool-call-delta` | `{ id, name?, argsTextDelta, providerMetadata? }` | Raw tool-args JSON fragment — accumulate as a string, parse once at block end. For live "the agent is typing arguments" UIs. |
 | `source` | `{ id, url?, title? }` | Citation / grounding source from a provider-executed search. |

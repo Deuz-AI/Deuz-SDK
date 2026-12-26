@@ -10,11 +10,15 @@
  *
  * Usage goes through each wire's own adapter mapper, so a batch reply bills
  * exactly as the streamed reply would; `test/batch-parse.test.ts` pins it.
- * The OpenAI and Gemini finish reasons go through the adapters' mappers too
- * (2.3, K4), and an OpenAI refusal's stop details through the normalizer
- * every result shares.
+ * The finish reasons go through the adapters' mappers too (2.3, K4; Anthropic's
+ * since 2.6.1), and the stop details through the normalizer every result shares.
  */
-import { mapAnthropicUsage, type AnthropicUsage } from '../adapters/anthropic';
+import {
+  anthropicStopReason,
+  mapAnthropicFinishReason,
+  mapAnthropicUsage,
+  type AnthropicUsage,
+} from '../adapters/anthropic';
 import { mapGeminiFinishReason, mapGeminiUsage } from '../adapters/google-native';
 import { mapChatFinishReason, mapOpenAIUsage } from '../adapters/openai-compatible';
 import {
@@ -36,6 +40,8 @@ export interface ParsedToolCall {
 /** One final reply, normalized across the four wires. */
 export interface ParsedReply {
   readonly text: string;
+  /** The last text block of a reply that has several (2.6.1): a structured answer is there. */
+  readonly lastText?: string;
   readonly reasoning: string;
   readonly toolCalls: readonly ParsedToolCall[];
   readonly finishReason: FinishReason;
@@ -101,55 +107,39 @@ export function parseReply(surface: ModelSurface, body: unknown): ParsedReply {
 
 // --- Anthropic Messages ---
 
-function anthropicFinish(reason: unknown): FinishReason {
-  switch (reason) {
-    case 'max_tokens':
-      return 'length';
-    case 'tool_use':
-      return 'tool_calls';
-    case 'refusal':
-      return 'content_filter';
-    default:
-      return 'stop';
-  }
-}
-
 function parseMessage(body: Json): ParsedReply {
   let out = '';
+  let last = '';
   let reasoning = '';
   const toolCalls: ParsedToolCall[] = [];
   for (const block of list(body.content)) {
     if (!isObject(block)) continue;
-    if (block.type === 'text') out += text(block.text);
-    else if (block.type === 'thinking') reasoning += text(block.thinking);
+    if (block.type === 'text') {
+      out += text(block.text);
+      last = text(block.text) || last;
+    } else if (block.type === 'thinking') reasoning += text(block.thinking);
     // server_tool_use blocks are provider-executed — never a call of ours.
     else if (block.type === 'tool_use' && typeof block.name === 'string')
       toolCalls.push({ name: block.name, input: block.input });
   }
   const usage = (isObject(body.usage) ? body.usage : {}) as AnthropicUsage;
-  const details = isObject(body.stop_details) ? body.stop_details : undefined;
-  const stopDetails: StopDetails | undefined =
-    details && typeof details.type === 'string'
-      ? {
-          type: details.type,
-          ...(typeof details.category === 'string' || details.category === null
-            ? { category: details.category }
-            : {}),
-          ...(typeof details.explanation === 'string' || details.explanation === null
-            ? { explanation: details.explanation }
-            : {}),
-        }
-      : undefined;
+  const finishReason = mapAnthropicFinishReason(body.stop_reason, toolCalls.length > 0);
+  const anthropic: Json = {
+    ...anthropicStopReason(body.stop_reason, finishReason),
+    ...(isObject(body.stop_details) ? { stop_details: body.stop_details } : {}),
+  };
+  const stopDetails = stopDetailsFrom({ anthropic });
   return {
     text: out,
+    ...(last !== out ? { lastText: last } : {}),
     reasoning,
     toolCalls,
-    finishReason: anthropicFinish(body.stop_reason),
+    finishReason,
     usage: mapAnthropicUsage(usage, usage.output_tokens ?? 0),
     usageAvailable:
       typeof usage.input_tokens === 'number' && typeof usage.output_tokens === 'number',
     ...(stopDetails ? { stopDetails } : {}),
-    ...(details ? { providerMetadata: { anthropic: { stop_details: details } } } : {}),
+    ...(Object.keys(anthropic).length > 0 ? { providerMetadata: { anthropic } } : {}),
   };
 }
 

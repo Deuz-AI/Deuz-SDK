@@ -1,7 +1,36 @@
 import type { ModelCapabilities } from '../core/registry';
 import type { LanguageModel } from '../types/model';
 import type { CommonCallOptions } from '../types/config';
+import type { TextDeltaPart } from '../types/stream';
 import { InvalidRequestError } from '../errors';
+
+/**
+ * The JSON text of a streamed structured answer: the reply's LAST text block that
+ * is not empty (2.6.1). Claude can open the answer again in a new block, after
+ * unfinished JSON or after text around a server tool or a model fallback.
+ */
+export function createAnswerText(): {
+  /** Record a delta. True when it opened a new block, which voids the text before it. */
+  add(part: TextDeltaPart): boolean;
+  readonly text: string;
+} {
+  let block: string | undefined;
+  let text = '';
+  return {
+    add(part) {
+      const restarted = part.text !== '' && part.id !== block;
+      if (restarted) {
+        block = part.id;
+        text = '';
+      }
+      text += part.text;
+      return restarted;
+    },
+    get text() {
+      return text;
+    },
+  };
+}
 
 /** The slice of the object-call options that strategy selection reads. */
 export interface ObjectStrategyOptions {
@@ -26,8 +55,8 @@ export function pickObjectStrategy(
           : 'tool';
 
   // The tool strategy IS a forced tool_choice, so a model that rejects forcing
-  // (2.3: `forcedToolChoice: false`, e.g. Claude Fable 5.1 / Opus 5.5 / Sonnet
-  // 5.5 and the Claude 5.x family fallback) always takes the json strategy.
+  // (2.3: `forcedToolChoice: false`, e.g. Claude Opus 5.6 / Sonnet 5.6 and the
+  // Claude 5.x family fallback) always takes the json strategy.
   if (strategy === 'tool' && caps.forcedToolChoice === false) return 'json';
 
   // G3: Anthropic rejects forced tool_choice while extended thinking is enabled

@@ -350,3 +350,63 @@ describe('finish-reason gate: native runs', () => {
     expect(verify).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Three more stops leave a call that Claude did not finish (2.6.1): output that
+ * does not match the schema (`schema_enforcement_failed`, models after Claude
+ * 5.5), a full context window, and one of the caller's stop sequences. Such a
+ * call can still be valid JSON with half a value in it, so the arguments alone
+ * do not show it. Before 2.6.1 all three ended the turn with `'stop'` and the
+ * call ran.
+ */
+describe('finish-reason gate: calls that Claude did not finish (2.6.1)', () => {
+  const STOPS = ['schema_enforcement_failed', 'model_context_window_exceeded', 'stop_sequence'];
+  /** The call was for Rome. */
+  const halfCall = (stop: string): string =>
+    turn([{ type: 'tool_use', id: 'tu1', name: 'get_weather', json: '{"city": "Ro"}' }], stop);
+
+  it.each(STOPS)('generateText runs no call of a turn that ended with %s', async (stop) => {
+    const { model, calls } = anthropic([halfCall(stop), done()]);
+    const { execute, tools } = weatherTool();
+    const result = await generateText({ model, prompt: 'x', tools, maxSteps: 3 });
+    expect(execute).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(result).toMatchObject({ finishReason: 'length', stopDetails: { type: stop } });
+    expect(toolUseCount(result.response.messages)).toBe(0);
+  });
+
+  it.each(STOPS)('streamChat runs no call of a turn that ended with %s', async (stop) => {
+    const { model, calls } = anthropic([halfCall(stop), done()]);
+    const { execute, tools } = weatherTool();
+    const result = streamChat({ model, prompt: 'x', tools, maxSteps: 3 });
+    const parts = await collect(result.fullStream);
+    expect(execute).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(parts.some((p) => p.type === 'tool-call' || p.type === 'tool-result')).toBe(false);
+    expect(parts.find((p) => p.type === 'finish')).toMatchObject({
+      finishReason: 'length',
+      providerMetadata: { anthropic: { stop_reason: stop } },
+    });
+    expect(await result.stopDetails).toEqual({ type: stop });
+  });
+
+  it.each(STOPS)('runAgent runs no call of a turn that ended with %s', async (stop) => {
+    const { model, calls } = anthropic([halfCall(stop), done()]);
+    const { execute, tools } = weatherTool();
+    const result = await runAgent({ model, prompt: 'x', tools });
+    expect(result).toMatchObject({
+      status: 'stopped',
+      reason: 'length',
+      stopDetails: { type: stop },
+    });
+    expect(execute).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('still ends an answer at a stop sequence normally', async () => {
+    const { model } = anthropic([turn([{ type: 'text', text: 'One, two' }], 'stop_sequence')]);
+    const result = await generateText({ model, prompt: 'x', stopSequences: ['three'] });
+    expect(result).toMatchObject({ text: 'One, two', finishReason: 'stop' });
+    expect(result.stopDetails).toBeUndefined();
+  });
+});

@@ -60,7 +60,7 @@ import {
   sumUsage,
 } from './inference/loop-shared';
 import { bindsThinkingToPrefix } from './internal/stable-prefix';
-import { pickObjectStrategy } from './inference/object-shared';
+import { createAnswerText, pickObjectStrategy } from './inference/object-shared';
 import {
   agentJSONSchema,
   assertAgentValidation,
@@ -2298,6 +2298,7 @@ function makeAgentStream<T>(
             },
           );
           let buffer = '';
+          const answerText = createAnswerText();
           // The answer turn keeps every reasoning block where it arrived (2.3, F21).
           const turn = createTurnContent();
           let toolId: string | undefined;
@@ -2358,7 +2359,10 @@ function makeAgentStream<T>(
             if (part.type === 'reasoning-delta') turn.reasoning(part);
             if (part.type === 'text-delta' && strategy !== 'tool') {
               turn.text(part);
-              buffer += part.text;
+              // An output is the last text block (2.6.1), whose array elements are
+              // published from the first one; a plain answer is every block.
+              if (answerText.add(part)) elementCount = 0;
+              buffer = output ? answerText.text : buffer + part.text;
               await publishDraft();
             }
             if (part.type === 'tool-call-delta' && strategy === 'tool') {

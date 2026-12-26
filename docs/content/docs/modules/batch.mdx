@@ -142,7 +142,7 @@ A `BatchJob` is plain JSON: store it anywhere and hand it to another process. It
 | `id` | The request's `id`. |
 | `status` | `'succeeded'`, `'errored'`, `'cancelled'` or `'expired'`: what the provider did with the request. |
 | `text`, `reasoning` | The reply's text (`''` when there is none) and its readable reasoning. |
-| `object` | A structured request's object, parsed and, for a Standard Schema, validated. |
+| `object` | A structured request's object, parsed and, for a Standard Schema, validated. Read from the last text block of a Claude reply (2.6.1); `text` keeps them all. |
 | `finishReason`, `usage` | As for `generateText`; usage follows the 2.3 contract (`outputTokens` includes reasoning, `inputTokens` excludes cache reads). |
 | `usageAvailable` | `false` when the provider reported no usage: the cost is unknown. |
 | `costUsd` | The cost on the batch tier, when `deps.priceProvider` has a batch price for the model. |
@@ -179,7 +179,7 @@ const prices = createPriceProvider({
 });
 ```
 
-`ModelPrice.batch` holds only rates a primary source states. The bundled table cards the Claude models listed in Anthropic's Claude API reference (cached 2026-10-06), which prices Message Batches at 50% of standard prices, cache reads and writes included: Claude Fable 5.1 and 5, Opus 5.5, 5, 4.8, 4.7 and 4.6, Sonnet 5.5, 5 and 4.6, and Haiku 5.5 and 4.5. No OpenAI or Gemini row has a batch card, because no primary source for those rates was available offline, so their batch requests are **unpriced** until you add one. A batch card is complete on its own: nothing falls back to the standard rates, so list its long-context cards too.
+`ModelPrice.batch` holds only rates a primary source states. The bundled table cards these Claude models from Anthropic's pricing page (read 2026-12-26), which prices Message Batches at 50% of standard prices, cache reads and writes included: Claude Fable 5.2, 5.1 and 5, Opus 5.6, 5.5, 5, 4.8, 4.7 and 4.6, Sonnet 5.6, 5.5, 5 and 4.6, and Haiku 5.5 and 4.5. No OpenAI or Gemini row has a batch card, because no primary source for those rates was available offline, so their batch requests are **unpriced** until you add one. A batch card is complete on its own: nothing falls back to the standard rates, so list its long-context cards too.
 
 A `PriceProvider` written before 2.3 ignores the tier and prices a batch request at its standard rate, which overstates the cost when the provider discounts batches.
 

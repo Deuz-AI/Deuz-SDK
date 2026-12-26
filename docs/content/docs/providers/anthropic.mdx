@@ -45,8 +45,11 @@ The descriptor `{ provider: 'anthropic', modelId, surface: 'anthropic' }` is res
 
 | Model | Vision | Tools | Thinking | Caching | Context | Max output |
 | --- | --- | --- | --- | --- | --- | --- |
+| `claude-fable-5-2` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
 | `claude-fable-5-1` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
+| `claude-opus-5-6` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
 | `claude-opus-5-5` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
+| `claude-sonnet-5-6` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
 | `claude-sonnet-5-5` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
 | `claude-haiku-5-5` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
 | `claude-opus-5` | yes | yes | yes (adaptive) | yes | 1,000,000 | 128,000 |
@@ -139,7 +142,7 @@ Since 2.3 every block Claude sends is its own `reasoning` part, replayed unchang
 - Thinking between two tool calls stays between them; the adapter no longer moves thinking to the front of the message.
 - Only Claude's own blocks are sent. Reasoning from another provider (an OpenAI encrypted item, a Gemini thought) and a thinking block without a signature are left out of the request. See [Reasoning parts](/docs/core/messages#reasoning-parts).
 
-Claude Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 bind each thinking block's signature to the conversation before it. On accounts opened from 2026-08-31 a replayed block whose prefix changed (an edited earlier message, a rewritten system prompt) fails the whole request with HTTP 400. The agentic loops keep that prefix stable ([Preserved thinking](/docs/agents/preserved-thinking)); as the safety net for a history edited elsewhere, a request that sends thinking back to one of these models, or to an unknown `claude-{fable,opus,sonnet,haiku}-5…` id, carries:
+Claude Fable 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5 and 5.6, and Haiku 5.5 bind each thinking block's signature to the conversation before it. A replayed block whose prefix changed (an edited earlier message, a rewritten system prompt) fails the whole request with HTTP 400: on Fable 5.2, Opus 5.6 and Sonnet 5.6 on every account, on the others on accounts opened from 2026-08-31. The agentic loops keep that prefix stable ([Preserved thinking](/docs/agents/preserved-thinking)); as the safety net for a history edited elsewhere, a request that sends thinking back to one of these models, or to an unknown `claude-{fable,opus,sonnet,haiku}-5…` id, carries:
 
 ```json
 {
@@ -248,6 +251,32 @@ console.log(res.steps?.length, 'steps');
 ```
 
 `toolChoice` accepts `'auto'`, `'required'`, `'none'`, or `{ type: 'tool', toolName }`. Note that forced tool choice is illegal alongside extended thinking — when `effort` is set, the adapter downgrades a forced choice to `auto`.
+
+## When Claude stops early
+
+`finishReason` says how a turn ended. A turn that ends with `'length'` or `'content_filter'` runs none of its tool calls, because the last one can be cut off in the middle and still be valid JSON.
+
+| Claude's `stop_reason` | `finishReason` | What to do |
+| --- | --- | --- |
+| `max_tokens` | `'length'` | Raise `maxOutputTokens`. |
+| `model_context_window_exceeded` | `'length'` (2.6.1) | The context window is full: shorten the history or turn on [compaction](/docs/core/compaction). |
+| `schema_enforcement_failed` | `'length'` (2.6.1) | The reply does not match the schema it had to follow. Models after Claude 5.5 send it. Discard the reply and send the same request again; if it fails again, check that the schema allows what the prompt asks for, such as a missing value. |
+| `stop_sequence` | `'stop'`, or `'length'` when the turn holds a tool call (2.6.1) | One of your `stopSequences` can have cut the call short. |
+| `refusal` | `'content_filter'` | Read `stopDetails` for the category and the explanation. |
+
+When a `'length'` is not the output limit, `stopDetails.type` is Claude's own stop reason:
+
+```ts title="stopped-early.ts"
+import { generateText } from '@deuz-sdk/core';
+
+const result = await generateText({ model, messages, tools, maxSteps: 5 });
+
+if (result.stopDetails?.type === 'schema_enforcement_failed') {
+  // Leave result.response.messages out of the history, then send the request again.
+}
+```
+
+[`generateObject`](/docs/core/generate-object) already sends a request whose answer failed the schema once more. Before 2.6.1 these three stops ended a turn with `'stop'`, and its tool calls ran. The mapping follows Anthropic's documentation (read 2026-12-26) and is not live-verified.
 
 ## Prompt caching
 

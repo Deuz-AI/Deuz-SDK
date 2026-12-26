@@ -157,7 +157,8 @@ function mapAnthropicToolChoice(
 // Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 bind each thinking block's
 // signature to the conversation before it (Anthropic API reference, cached
 // 2026-10-06). On accounts opened from 2026-08-31 a replayed block whose prefix
-// changed fails the request with 400. The loops keep the prefix stable (F22,
+// changed fails the request with 400; on Fable 5.2, Opus 5.6 and Sonnet 5.6 it
+// does on every account. The loops keep the prefix stable (F22,
 // `internal/stable-prefix.ts`); a request that sends thinking back to such a
 // model still asks the API to drop a mismatched block instead, as the safety
 // net for a history edited elsewhere. Shapes from @anthropic-ai/sdk 0.133.0's
@@ -642,10 +643,21 @@ function reasoningBlock(index: number): { id: string; source: 'anthropic' } {
   return { id: String(index), source: 'anthropic' };
 }
 
-function mapStopReason(reason: string | null): FinishReason {
+/**
+ * How a Claude turn ended, for streams and batch results alike. `'length'` is a
+ * turn Claude did not finish, and none of its tool calls run. That is not only
+ * the output limit (2.6.1): a full context window, output that does not match
+ * the schema, and a stop sequence inside a tool call can each leave a call that
+ * is valid JSON with half a value in it.
+ */
+export function mapAnthropicFinishReason(reason: unknown, sawToolCall: boolean): FinishReason {
   switch (reason) {
     case 'max_tokens':
+    case 'model_context_window_exceeded':
+    case 'schema_enforcement_failed':
       return 'length';
+    case 'stop_sequence':
+      return sawToolCall ? 'length' : 'stop';
     case 'tool_use':
       return 'tool_calls';
     case 'refusal':
@@ -653,6 +665,17 @@ function mapStopReason(reason: string | null): FinishReason {
     default:
       return 'stop';
   }
+}
+
+/**
+ * The raw `stop_reason`, kept where `'length'` alone would read as the output
+ * limit (2.6.1): a higher `maxOutputTokens` helps none of these turns.
+ */
+export function anthropicStopReason(
+  reason: unknown,
+  finishReason: FinishReason,
+): { stop_reason?: unknown } {
+  return finishReason === 'length' && reason !== 'max_tokens' ? { stop_reason: reason } : {};
 }
 
 export function mapAnthropicUsage(input: AnthropicUsage, outputTokens: number): Usage {
@@ -718,16 +741,25 @@ async function* parseStream(
   /** What the API changed in the request's input (block binding, 2.3); `[]` when nothing. */
   let inputTransformations: AnthropicInputTransformation[] | undefined;
   const toolIds = new Map<number, string>();
+  /** The reply's first text block; the deltas of a later one name their block. */
+  let firstText: number | undefined;
   let finishEmitted = false;
 
-  /** Finish-part providerMetadata — only attached when there is something to carry. */
-  const finishMeta = (): { providerMetadata?: Record<string, unknown> } => {
+  const finish = (): StreamPart => {
+    const finishReason = mapAnthropicFinishReason(stopReason, toolIds.size > 0);
     const anthropic: Record<string, unknown> = {
+      ...anthropicStopReason(stopReason, finishReason),
       ...(stopDetails ? { stop_details: stopDetails } : {}),
       ...(contextManagement !== undefined ? { contextManagement } : {}),
       ...(inputTransformations?.length ? { input_transformations: inputTransformations } : {}),
     };
-    return Object.keys(anthropic).length > 0 ? { providerMetadata: { anthropic } } : {};
+    return {
+      type: 'finish',
+      usage: mapAnthropicUsage(inputUsage, outputTokens),
+      finishReason,
+      // Only attached when there is something to carry.
+      ...(Object.keys(anthropic).length > 0 ? { providerMetadata: { anthropic } } : {}),
+    };
   };
 
   for await (const ev of parseSSE(body)) {
@@ -795,7 +827,12 @@ async function* parseStream(
       const idx = data.index ?? 0;
       const d = data.delta;
       if (d?.type === 'text_delta' && d.text !== undefined) {
-        yield { type: 'text-delta', text: d.text };
+        firstText ??= idx;
+        yield {
+          type: 'text-delta',
+          text: d.text,
+          ...(idx === firstText ? {} : { id: String(idx) }),
+        };
       } else if (d?.type === 'thinking_delta' && d.thinking !== undefined) {
         yield { type: 'reasoning-delta', text: d.thinking, ...reasoningBlock(idx) };
       } else if (d?.type === 'signature_delta' && d.signature !== undefined) {
@@ -841,12 +878,7 @@ async function* parseStream(
       );
       const notice = transformationWarning(inputTransformations);
       if (notice) yield notice;
-      yield {
-        type: 'finish',
-        usage: mapAnthropicUsage(inputUsage, outputTokens),
-        finishReason: mapStopReason(stopReason),
-        ...finishMeta(),
-      };
+      yield finish();
     } else if (type === 'error') {
       yield { type: 'error', error: mapError(200, data, new Headers()) };
       return;
@@ -857,12 +889,7 @@ async function* parseStream(
     _ctx.usageAvailable?.(false);
     const notice = transformationWarning(inputTransformations);
     if (notice) yield notice;
-    yield {
-      type: 'finish',
-      usage: mapAnthropicUsage(inputUsage, outputTokens),
-      finishReason: mapStopReason(stopReason),
-      ...finishMeta(),
-    };
+    yield finish();
   }
 }
 

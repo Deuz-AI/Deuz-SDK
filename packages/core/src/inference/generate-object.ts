@@ -11,16 +11,21 @@ import { createWarningSink } from '../internal/warnings';
 import { resolveDependencies } from '../internal/resolve-deps';
 import { toJSONSchema, validateOutput } from '../schema/bridge';
 import { NoObjectGeneratedError } from '../errors';
-import { assertNoLoopOptions, loopOptionsError, pickObjectStrategy } from './object-shared';
+import {
+  assertNoLoopOptions,
+  createAnswerText,
+  loopOptionsError,
+  pickObjectStrategy,
+} from './object-shared';
 
 /** Collect the object payload: JSON text (json mode) or first tool-call args. */
 async function collect(result: StreamChatResult, strategy: 'json' | 'tool'): Promise<string> {
-  let text = '';
+  const answer = createAnswerText();
   const toolArgs = new Map<string, string>();
   let firstToolId: string | undefined;
   for await (const part of result.fullStream) {
     if (part.type === 'text-delta') {
-      text += part.text;
+      answer.add(part);
     } else if (part.type === 'tool-call-delta') {
       if (firstToolId === undefined) firstToolId = part.id;
       toolArgs.set(part.id, (toolArgs.get(part.id) ?? '') + part.argsTextDelta);
@@ -30,7 +35,7 @@ async function collect(result: StreamChatResult, strategy: 'json' | 'tool'): Pro
   }
   if (strategy === 'tool')
     return firstToolId !== undefined ? (toolArgs.get(firstToolId) ?? '') : '';
-  return text;
+  return answer.text;
 }
 
 export const generateObject: GenerateObject = async <T = unknown>(

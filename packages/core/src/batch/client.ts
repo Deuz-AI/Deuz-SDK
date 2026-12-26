@@ -132,7 +132,7 @@ export function createBatchClient(options: BatchClientOptions): BatchClient {
     object: NonNullable<BatchJobRequest['object']>,
     schema: Schema | undefined,
   ): Promise<{ object?: unknown; error?: DeuzError }> {
-    let text = reply.text;
+    let text = reply.lastText ?? reply.text;
     let value: unknown;
     let parsed = false;
     if (object.strategy === 'tool') {

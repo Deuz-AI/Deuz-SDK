@@ -14,7 +14,12 @@ import { resolveDependencies } from '../internal/resolve-deps';
 import type { CallWarning } from '../types/methods';
 import { toJSONSchema, validateOutput } from '../schema/bridge';
 import { NoObjectGeneratedError } from '../errors';
-import { assertNoLoopOptions, loopOptionsError, pickObjectStrategy } from './object-shared';
+import {
+  assertNoLoopOptions,
+  createAnswerText,
+  loopOptionsError,
+  pickObjectStrategy,
+} from './object-shared';
 import { parsePartialJson } from '../internal/partial-json';
 import { createBroadcaster, createDeferred, lazyAsyncIterable } from '../internal/async-iter';
 
@@ -80,15 +85,15 @@ export const streamObject: StreamObject = <T = unknown>(
         warnings: warningSink,
       });
 
-      let buf = '';
+      const answer = createAnswerText();
       let lastJson: string | undefined;
       const toolArgs = new Map<string, string>();
       let firstToolId: string | undefined;
 
       for await (const part of inner.fullStream) {
         if (part.type === 'text-delta' && strategy === 'json') {
-          buf += part.text;
-          const parsed = parsePartialJson(buf);
+          answer.add(part);
+          const parsed = parsePartialJson(answer.text);
           if (parsed !== undefined) {
             const json = JSON.stringify(parsed.value);
             if (json !== lastJson) {
@@ -104,9 +109,12 @@ export const streamObject: StreamObject = <T = unknown>(
         }
       }
 
-      if (strategy === 'tool') {
-        buf = firstToolId !== undefined ? (toolArgs.get(firstToolId) ?? '') : '';
-      }
+      const buf =
+        strategy === 'json'
+          ? answer.text
+          : firstToolId !== undefined
+            ? (toolArgs.get(firstToolId) ?? '')
+            : '';
 
       // Resolve BEFORE parse/validation — the tokens were spent either way,
       // so usage/finishReason survive a NoObjectGeneratedError, and a refused

@@ -82,6 +82,27 @@ describe('parseReply: Anthropic Message', () => {
     expect(parseReply('anthropic', message({ stop_reason: stop })).finishReason).toBe(finish);
   });
 
+  it.each(['schema_enforcement_failed', 'model_context_window_exceeded'])(
+    'reports a reply that ended with %s as cut off and names the stop (2.6.1)',
+    (stop) => {
+      const reply = parseReply('anthropic', message({ stop_reason: stop }));
+      expect(reply).toMatchObject({
+        finishReason: 'length',
+        stopDetails: { type: stop },
+        providerMetadata: { anthropic: { stop_reason: stop } },
+      });
+    },
+  );
+
+  it('reports a call that a stop sequence cut as cut off (2.6.1)', () => {
+    const call = { type: 'tool_use', id: 'tu_1', name: 'get_weather', input: { city: 'Ro' } };
+    const reply = parseReply(
+      'anthropic',
+      message({ content: [call], stop_reason: 'stop_sequence', stop_sequence: 'me' }),
+    );
+    expect(reply).toMatchObject({ finishReason: 'length', stopDetails: { type: 'stop_sequence' } });
+  });
+
   it('keeps tool_use inputs as objects and skips provider-executed tools', () => {
     const reply = parseReply(
       'anthropic',
