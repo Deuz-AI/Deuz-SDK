@@ -247,7 +247,7 @@ scenario(
         labels: {
           'deuz.operation-id': 'iso',
           'deuz.scope': backend.scope,
-          'deuz.sdk-version': '2.6.1',
+          'deuz.sdk-version': '2.6.2',
           'deuz.kind': 'process',
         },
       });

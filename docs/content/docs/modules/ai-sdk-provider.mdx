@@ -273,9 +273,10 @@ model it wraps.
   what was committed when they started.
 - **Streams settle at `finish`.** A stream that ends, errors or is cancelled
   before its `finish` part keeps its estimate charged (fail closed).
-- **Failed calls.** Status 400, 401, 403, 404, 422 or 429 releases the hold; any
-  other failure (5xx, network, abort) keeps the estimate held. Reconcile those
-  holds with the store's `holds()` and `sweep()`.
+- **Failed calls.** A status that says the provider did not run the call (400,
+  401, 403, 404, 413, 422, 429, 503 or 529; 413, 503 and 529 since 2.6.2)
+  releases the hold; any other failure (a 500, network, abort) keeps the estimate
+  held. Reconcile those holds with the store's `holds()` and `sweep()`.
 - **Settlement failures do not fail the call.** After core's 3 retries, the
   estimate stays held, `receipt.settled` is `false`, and `onAccountingError`
   fires.

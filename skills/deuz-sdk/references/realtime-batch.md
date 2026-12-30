@@ -1,4 +1,4 @@
-<!-- verified: 2026-12-26 against @deuz-sdk/core@2.6.1 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-30 against @deuz-sdk/core@2.6.2 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/realtime/{index,session,types,models,tokens,tools,usage,errors,websocket}.ts,
      packages/core/src/batch/{index,client,types,budget,store,errors,prepare,parse}.ts, packages/core/src/pricing.ts,
      docs/content/docs/modules/{realtime,batch,pricing,budgets}.mdx -->
@@ -176,7 +176,7 @@ Price lookups take a tier (`references/ops.md`): `priceProvider.priceUsage(model
 With `execution` (a `createExecutionContext` from `@deuz-sdk/core/agent`, persistent admission included), every request reserves a **hold** at submit, before the provider sees anything:
 
 - **One hold per request, all or none, in one ledger step**: each estimated as a native call is (prompt plus the output cap the wire sends) and priced on the batch tier, admitted against the budgets and the holds before it, so a batch of any size writes one ledger revision and one persisted snapshot. One refusal releases the holds admitted before it and nothing is sent. A model without a batch price runs under a USD budget with one `unpriced-model` warning on the job, or is refused before sending under `unknownPrice: 'reject'`.
-- **Each result settles its hold before it is handed out**: with the usage when it succeeded; kept unknown when no usage was reported; released when the request was cancelled, expired or never ran, or was refused with 400, 401, 403, 404, 422 or 429; kept unknown for any other error. Settlement is idempotent in the ledger and in the `BudgetStore`, so an interrupted read starts over; a store that cannot take a settlement makes `results` throw at that request.
+- **Each result settles its hold before it is handed out**: with the usage when it succeeded; kept unknown when no usage was reported; released when the request was cancelled, expired or never ran, or failed with 400, 401, 403, 404, 413, 422, 429, 503 or 529 (413, 503 and 529 since 2.6.2); kept unknown for any other error. Settlement is idempotent in the ledger and in the `BudgetStore`, so an interrupted read starts over; a store that cannot take a settlement makes `results` throw at that request.
 - **Holds last as long as the batch.** `holdMs` (default 25 hours: the 24-hour window plus an hour to read) sets `job.holdUntil`. A `BudgetStore` sweep must not close batch holds first: pick a `before` older than `holdMs`, or `'keep'` holds whose `requestId` contains `/batch/` (they are named `<scopeId>/batch/<job key>/<request id>`).
 
 ### Resuming after a restart

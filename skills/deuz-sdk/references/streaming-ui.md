@@ -1,4 +1,4 @@
-<!-- verified: 2026-12-26 against @deuz-sdk/core@2.6.1 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-30 against @deuz-sdk/core@2.6.2 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/ui.ts, packages/core/src/chat.ts, packages/core/src/chat-request.ts,
      packages/core/src/types/methods.ts, packages/core/src/types/tool.ts, packages/core/src/types/stream.ts,
      packages/react/src/index.ts, packages/react/src/use-chat.ts, packages/react/src/use-object.ts,

@@ -327,13 +327,13 @@ console.log(await result.finishReason); // 'aborted'
 console.log(await result.usage); // partial usage
 ```
 
-A **timeout is the opposite**: it is a failure, surfacing a `TimeoutError` on the `error` part with rejected promises, never `'aborted'`. The distinction is deliberate — "the user changed their mind" and "the provider never answered" call for different handling, and collapsing them into one signal loses that. Two timers guard every model call by default (time-to-first-token 60s, cleared on the first content delta; total 300s) and all four layers are settable per call with [`timeout`](/docs/core/prompts-and-timeouts#timeout).
+A **timeout is the opposite**: it is a failure, surfacing a `TimeoutError` on the `error` part with rejected promises, never `'aborted'`. The distinction is deliberate — "the user changed their mind" and "the provider never answered" call for different handling, and collapsing them into one signal loses that. Two timers guard every model call by default (time to first content 60s, cleared on the first content delta or, since 2.6.2, when hidden thinking begins; total 300s) and all four layers are settable per call with [`timeout`](/docs/core/prompts-and-timeouts#timeout).
 
 `abortSignal` is accepted as a deprecated alias since 1.9 for AI SDK migrations; `signal` wins if both are set.
 
 ## Retries
 
-Retries are **pre-first-byte only**. Before any content streams, a retryable upstream failure (429 / 529 / 5xx / network) is retried up to `maxRetries` times (default `2`) with exponential backoff, full jitter, and `Retry-After` honoured. Once the first delta is emitted, a mid-stream error is final.
+Retries are **pre-first-byte only**. Before any content streams, a retryable upstream failure (429 / 529 / 5xx / network) is retried up to `maxRetries` times (default `2`) with exponential backoff, full jitter, and `Retry-After` honoured. Once the first delta is emitted, a mid-stream error is final. So is a stream that [ends before the answer was complete](/docs/advanced/resilience#a-stream-that-ends-early): since 2.6.2 it fails with a `NetworkError` instead of counting as finished.
 
 The rule is not a limitation — it is the only correct choice. Your consumer has already seen tokens; a transparent retry would either duplicate them or splice a second, unrelated completion into the middle of the first.
 

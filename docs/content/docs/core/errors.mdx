@@ -26,7 +26,7 @@ Since 2.5, `@deuz-sdk/core/errors` exports the same classes without loading the 
 | Class | `code` | Status | Retried by the SDK | What you should do |
 | --- | --- | --- | --- | --- |
 | `APICallError` | `api_call_error` | mapped | when `>= 500` | Log `provider` / `statusCode` / `requestId` and treat as transient. Base class — also used directly for generic 5xx. |
-| `NetworkError` | `network_error` | `0` | ✅ | DNS/TLS/transport died before an HTTP response. Nothing to fix in your request; check egress, proxies, and the base URL. Since 2.3 a [batch](/docs/modules/batch#errors) lifecycle call throws it too, also when its answer or a results file breaks off mid-read, and `wait` polls again after it. |
+| `NetworkError` | `network_error` | `0` | ✅ (before the first byte) | DNS/TLS/transport died before an HTTP response, or (2.6.2) the response stream [ended before the answer was complete](/docs/advanced/resilience#a-stream-that-ends-early). Nothing to fix in your request; check egress, proxies, and the base URL. Since 2.3 a [batch](/docs/modules/batch#errors) lifecycle call throws it too, also when its answer or a results file breaks off mid-read, and `wait` polls again after it. |
 | `RateLimitError` | `rate_limit` | 429 | ✅ | Read `retryAfterMs` and back off at *your* layer too — the SDK only retries within one call. Long term: lower concurrency or shard keys. |
 | `OverloadedError` | `overloaded` | 529 | ✅ | Provider-side capacity, not you. This is the classic case for `fallbackModels` / `withFallback` to a second provider. |
 | `AuthenticationError` | `authentication` | 401 (also 403) | ❌ | A bad, missing, expired or under-permissioned key. **Never retry.** Check the [G1 resolution order](/docs/core/dependencies) — a `deps.keyProvider` outranks factory config, which outranks `createClient`'s `apiKeys`. |
@@ -308,9 +308,9 @@ Each layer answers a different question, so each has its own scope. All are sett
 
 | Layer | Scope | Default | Fires when | Cleared by |
 | --- | --- | --- | --- | --- |
-| `ttftMs` | one model call | `60_000` | the first content delta has not arrived in time | the first `text-delta`, `reasoning-delta` **or** `tool-call-delta` — a tool-call-first response counts as content |
+| `ttftMs` | one model call | `60_000` | the first content has not arrived, or begun, in time | the first `text-delta`, `reasoning-delta` **or** `tool-call-delta` — a tool-call-first response counts as content — or (2.6.2) the start of [hidden thinking or a hosted tool](/docs/advanced/resilience#timeout-layers) |
 | `totalMs` | one model call | `300_000` | that whole response takes too long | the call completing |
-| `chunkMs` (2.2) | one model call, once content is flowing | unbounded | the stream goes silent between two parts for longer than this (`layer: 'chunk'`) | every stream part re-arms it |
+| `chunkMs` (2.2) | one model call, once content is flowing | unbounded | the stream goes silent between two parts for longer than this (`layer: 'chunk'`) | every stream part re-arms it, and (2.6.2) Claude's keep-alive `ping` |
 | `stepMs` | one agentic step end-to-end — the model call **plus** the tool executions it triggered | unbounded | the step overruns | the step ending |
 | `toolMs` | one tool `execute` (per call, not per step) | unbounded | that execution overruns; `Tool.timeoutMs` overrides it for a single tool | the execution returning |
 
@@ -335,7 +335,7 @@ They look similar and are deliberately kept apart, because "the user changed the
 | `finishReason` | resolves `'aborted'` | promise **rejects** |
 | `usage` | resolves with partial usage | promise **rejects** |
 | `error` part on `fullStream` | none | yes, carrying a `TimeoutError` |
-| `onUsage` | fires with `meta.reason === 'aborted'` | fires with `meta.reason === 'error'` |
+| `onUsage` | fires with `meta.reason === 'aborted'` | not called |
 | Retried | never | never |
 | Is it a failure? | **no** — it is a clean early end | **yes** |
 

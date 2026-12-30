@@ -1,4 +1,4 @@
-<!-- verified: 2026-12-26 against @deuz-sdk/core@2.6.1 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-30 against @deuz-sdk/core@2.6.2 · api-contract sha256:cd3d4f48e5a3
      sources: docs/content/docs/modules/{observability,pricing,middleware,budgets}.mdx,
      packages/core/src/{budget-ledger,budget-store}.ts, packages/core/src/types/{execution,budget-store}.ts,
      packages/core/src/internal/{native-request,usage-cost,unpriced,unpriced-error}.ts, packages/core/src/node/ops-redis.ts,
@@ -384,11 +384,11 @@ Writing your own: a `LanguageModelMiddleware` is a plain object with an optional
 
 | Layer | Scope | Default |
 | --- | --- | --- |
-| `ttftMs` | one model call, up to the first content byte; cleared by the first delta | 60 000 |
+| `ttftMs` | one model call, up to the first content byte; cleared by the first delta, or (2.6.2) when hidden thinking or a hosted tool begins | 60 000 |
 | `totalMs` | one model call, end to end | 300 000 |
 | `stepMs` | one agentic step: the model call **plus** the tools it triggered | unbounded |
 | `toolMs` | one tool `execute` (`Tool.timeoutMs` overrides it per tool) | unbounded |
-| `chunkMs` (2.2) | one model call: the longest silence between two stream parts once content flows; every part re-arms it | unbounded |
+| `chunkMs` (2.2) | one model call: the longest silence between two stream parts once content flows; every part re-arms it, and (2.6.2) Claude's `ping` | unbounded |
 
 An explicit `0` disables a layer — that is how you drop the 300s ceiling a 25s serverless budget makes meaningless. Your own `signal` merges with all of them; the tightest bound wins. A fired timer produces a `TimeoutError` whose `layer` is `'connect' | 'ttft' | 'total' | 'step' | 'tool' | 'chunk'` — a genuine failure, never retried. Set `chunkMs` to fail a provider that stalls mid-answer instead of holding the call until `totalMs`; before the first content the TTFT layer still governs, and a buffered call fails over on `'chunk'` like on `'ttft'` / `'total'`. A **user abort is not a failure**: `finishReason` resolves to `'aborted'` and `usage` resolves with partial counts, with no `error` part.
 

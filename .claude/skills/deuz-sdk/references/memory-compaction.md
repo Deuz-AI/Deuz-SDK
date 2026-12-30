@@ -1,4 +1,4 @@
-<!-- verified: 2026-12-26 against @deuz-sdk/core@2.6.1 · api-contract sha256:cd3d4f48e5a3
+<!-- verified: 2026-12-30 against @deuz-sdk/core@2.6.2 · api-contract sha256:cd3d4f48e5a3
      sources: packages/core/src/{memory.ts, memory-markdown.ts, compaction.ts, chat-request.ts,
      inference/compaction.ts, inference/loop-shared.ts, internal/stable-prefix.ts, internal/native-memory.ts,
      types/config.ts, types/methods.ts, types/message.ts, node/store-sqlite.ts},

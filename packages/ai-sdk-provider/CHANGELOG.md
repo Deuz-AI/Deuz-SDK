@@ -1,5 +1,11 @@
 # @deuz-sdk/ai-sdk-provider
 
+## 2.6.2
+
+### Patch Changes
+
+- **One overloaded answer no longer uses up a budget.** A call answered with 413, 503 or 529 releases its hold, as a 429's always did: the provider did not run it. Before, its estimate stayed charged, and a small budget could refuse the AI SDK's own retry.
+
 ## 2.6.1
 
 ## 2.6.0

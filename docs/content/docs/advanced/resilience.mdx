@@ -13,6 +13,19 @@ The reason is correctness, not laziness: a streaming response is stateful. Parti
 
 This also means [`streamChat`](/docs/core/stream-chat) keeps its never-throw guarantee. A pre-first-byte failure that exhausts the retry budget surfaces as an `error` part on `fullStream` and rejects the `usage` / `finishReason` promises — it is not a synchronous throw.
 
+### A stream that ends early
+
+Every wire says how a turn ended: Claude with a `stop_reason`, the Responses API with `response.completed` or `response.incomplete`, Chat Completions with a `finish_reason` or `[DONE]`, Gemini with a `finishReason`. A response that stops before that, because a proxy closed the connection or the provider's server went away, is not an answer.
+
+Since 2.6.2 such a call fails with a [`NetworkError`](/docs/core/errors) ("… ended before the answer was complete"), whether the connection broke or the body just closed:
+
+- No tool call of the cut turn runs: its arguments may be incomplete.
+- It is not retried: retries end when the provider answers. With [`fallbackModels`](#cross-provider-failover-17), a buffered call asks the next model, and so does a streamed one while no content has arrived.
+- It does not count toward the circuit breaker: the provider had answered.
+- `onUsage` is not called, as for any failed call. Under an execution context the call stays [held at its estimate](/docs/modules/budgets#open-holds).
+
+Through 2.6.1 a body that closed early counted as a finished turn: the text that had arrived was the answer, and the tool calls that had arrived ran.
+
 ## The retry policy
 
 | Aspect | Behavior |
@@ -127,14 +140,16 @@ Timeouts are clock-driven (not `AbortSignal.timeout`, which is non-injectable an
 
 | Layer | Default | Fires when | Cleared by |
 | --- | --- | --- | --- |
-| `ttftMs` (time to first content) | `60_000ms` | No content delta has arrived yet | The first `text-delta` / `reasoning-delta` / `tool-call-delta` |
+| `ttftMs` (time to first content) | `60_000ms` | No content has arrived, or begun, yet | The first `text-delta` / `reasoning-delta` / `tool-call-delta`, or (2.6.2) the start of hidden thinking or of a hosted tool |
 | `totalMs` | `300_000ms` | One model call runs past the ceiling | Completion |
-| `chunkMs` (2.2) | unbounded | The stream goes silent between two parts after content started | Every stream part re-arms it |
+| `chunkMs` (2.2) | unbounded | The stream goes silent between two parts after content started | Every stream part re-arms it, and (2.6.2) so does Claude's keep-alive `ping` |
 | `stepMs` | unbounded | One agentic step (model call plus its tools) runs long | The end of the step |
 | `toolMs` | unbounded | One tool `execute` runs long | The tool settling |
 | User `signal` | — | Your `AbortSignal` aborts | You |
 
-The defaults are `DEFAULT_TIMEOUTS` in `core/timeout.ts` (`ttftMs: 60_000`, `totalMs: 300_000`). The TTFT timer is armed at **pump start**, when output is first accessed rather than at the synchronous `streamChat` return. It is cancelled the instant the first content delta lands. The total timer covers the entire request including the streaming phase.
+The defaults are `DEFAULT_TIMEOUTS` in `core/timeout.ts` (`ttftMs: 60_000`, `totalMs: 300_000`). The TTFT timer is armed at **pump start**, when output is first accessed rather than at the synchronous `streamChat` return. It is cancelled the instant the first content lands. The total timer covers the entire request including the streaming phase.
+
+**Hidden thinking counts as a start (2.6.2).** Claude 5.x omits its thinking by default, and OpenAI reasoning without a summary streams nothing, so a hard question can stay silent for minutes. The provider does say when the thinking (or a hosted tool) begins, and that ends the TTFT wait; from there `totalMs` bounds the call. Through 2.6.1 such a call failed with a `'ttft'` timeout after 60 seconds while the model was still thinking. Raise `totalMs` when an answer may take longer than five minutes.
 
 `chunkMs` closes the gap between those two. Once content is flowing, a provider that stalls mid-answer would otherwise hold the call open until the total ceiling. With `chunkMs` set, any silence longer than that between two stream parts fails the call. Before the first content the TTFT layer still governs, so a model that thinks before it answers is not cut off.
 
@@ -247,7 +262,7 @@ The inference pump runs a per-model circuit breaker: a model that keeps failing 
 How it works, all in `core/inference.ts` + `core/resilience.ts`:
 
 - **Keyed per `provider:model`** (e.g. `anthropic:claude-opus-4-8`), state in `deps.breakerStore`. One sick model never blocks its siblings.
-- **What counts**: only *provider-health* failures that end a call — network errors, timeouts, and 5xx/overload/retryable API errors (`isBreakerCountable`). Client errors (4xx auth/validation) say nothing about provider health and never count; a `BreakerOpenError` itself is a fast-fail read, never a new signal. Failures the retry budget absorbs don't count either — only the final error of a call does.
+- **What counts**: only *provider-health* failures that end a call — network errors, timeouts, and 5xx/overload/retryable API errors (`isBreakerCountable`). Client errors (4xx auth/validation) say nothing about provider health and never count; a `BreakerOpenError` itself is a fast-fail read, never a new signal. Failures the retry budget absorbs don't count either — only the final error of a call does. Nor does a stream that [ended early](#a-stream-that-ends-early) (2.6.2): the provider had answered.
 - **Opening**: `BREAKER_THRESHOLD` (5) consecutive countable failures open the breaker for `BREAKER_COOLDOWN_MS` (30s). Opening logs a `deps.logger.warn('circuit breaker opened', …)`.
 - **While open**: a call to that model fails immediately — before any network request — with a `BreakerOpenError` (`code: 'breaker_open'`, carrying `provider`, `modelId`, and `cooldownUntil`). Per G2, on `streamChat` this surfaces as an `error` part and rejected promises, never a synchronous throw.
 - **Half-open probe**: once `cooldownUntil` passes, the next call goes through as a probe.

@@ -357,7 +357,7 @@ try {
 Two things that do **not** reject:
 
 - **A tool that throws.** It becomes an `is_error` tool result fed back to the model, which is usually able to recover. Look for `toolResults[i].isError`.
-- **A user abort.** It resolves with `finishReason: 'aborted'` and whatever partial usage accumulated. A `TimeoutError`, by contrast, rejects — see [Abort vs timeout](/docs/core/errors#abort-is-not-a-timeout).
+- **A user abort.** It resolves with `finishReason: 'aborted'` and whatever partial usage accumulated. Since 2.6.2 a tool loop stops right there, as `streamChat` does: no tool call of the interrupted turn runs, no further model call is made, `doneWhen` and `verifyStep` are not asked, and the turn is not checkpointed. `text` holds what had arrived; `steps` and `response.messages` hold completed steps only, so you can send those messages again. A `TimeoutError`, by contrast, rejects — see [Abort vs timeout](/docs/core/errors#abort-is-not-a-timeout).
 
 ## Loop guarantees
 

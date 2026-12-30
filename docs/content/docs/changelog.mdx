@@ -6,6 +6,34 @@ icon: History
 
 All notable changes to `@deuz-sdk/core`. The package follows semver: minor versions are additive, the locked 1.0 type surface only changes in a major.
 
+## 2.6.2
+
+Four fixes. Upgrade if you run tool loops, stream through a proxy, use Claude 5.x
+or OpenAI reasoning models, or set a budget.
+
+- **A response that ends early is a failure, not an answer.** When the
+  connection closed before the provider said how the turn ended, the text that
+  had arrived counted as the answer and its tool calls ran. Such a call now fails
+  with a `NetworkError`, on every wire, and runs none of them.
+  → [A stream that ends early](/docs/advanced/resilience#a-stream-that-ends-early)
+- **A cancelled `generateText` stops.** After you aborted its `signal`, a tool
+  loop still ran the interrupted turn's tool calls and asked the model again. It
+  now stops where `streamChat` does, and returns the completed steps.
+  → [generateText](/docs/core/generate-text#error-handling)
+- **A model that thinks for minutes is no longer cut off.** Claude 5.x hides its
+  thinking by default, and OpenAI reasoning can too, so a hard question hit the
+  60-second wait for the first content. Hidden thinking now ends that wait;
+  `totalMs` (five minutes by default) bounds the call.
+  → [Timeout layers](/docs/advanced/resilience#timeout-layers)
+- **One overloaded answer no longer uses up a budget.** A 529 or 503 held the
+  worst case of the call, so a small budget refused the retry though nothing was
+  spent. Its hold now closes at zero, in model calls, embeddings, batches and the
+  AI SDK provider. → [Open holds](/docs/modules/budgets#open-holds)
+
+A failed call never reports usage: a call that used to end early as finished no
+longer reaches `onUsage`. Every fix is tested offline against the documented
+wires, not against live providers.
+
 ## 2.6.1
 
 Fixes, and the newest Claude models. Upgrade if you run a swarm or call Claude.

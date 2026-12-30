@@ -1,5 +1,17 @@
 # @deuz-sdk/core
 
+## 2.6.2
+
+### Patch Changes
+
+- **A response that ends early is a failure, not an answer.** When a connection closed before the provider said how the turn ended (a proxy that gave up, a server that went away), the text that had arrived counted as the finished answer and the tool calls that had arrived ran. Such a call now fails with a `NetworkError` ("… ended before the answer was complete") on all four wires, and none of its tool calls run. It is not retried, since retries end when the provider answers. With `fallbackModels`, a buffered call asks the next model, and so does a streamed one while no content has arrived. A connection that broke mid-answer failed with the transport's own error; it is the same `NetworkError` now, with that error as its `cause`.
+
+- **A cancelled `generateText` stops.** After its `signal` aborted, a tool loop still ran the tool calls of the interrupted turn and asked the model again, and a run cancelled while a tool ran could be saved as completed. It now stops where `streamChat` does: no tool call, no further model call, no `doneWhen` or `verifyStep`, no checkpoint of the interrupted turn. `text` holds what had arrived; `steps` and `response.messages` hold completed steps only, so you can send those messages again. In `streamChat` the interrupted turn's `step-finish` now says `aborted` (it said `stop`), and a tool call that was still streaming ends with a `tool-state` of `error`.
+
+- **A model that thinks for minutes is no longer cut off.** Claude 5.x hides its thinking by default and OpenAI reasoning without a summary streams nothing, so a hard question ran into the 60-second `ttftMs` limit while the model was working. The start of hidden thinking, or of a hosted tool, now ends that wait, and `totalMs` (five minutes by default) bounds the call. Claude's keep-alive `ping` also counts as a sign of life for `chunkMs`.
+
+- **One overloaded answer no longer uses up a budget.** Under an execution context, an attempt answered with 529 or 503 stayed held at the call's worst case, so on a small budget the retry was refused with `budget_exceeded` although nothing had been spent. The provider did not run that request, so its hold now closes at zero, as a 429's always did. So does the hold of a 413, and of a connection that was never made (a name that does not resolve, a refused or unreachable host, a connect timeout, a bad certificate). Batches follow the same rule, and embeddings with `accounting` follow it for statuses. A 500, 502 or 504 and a connection that broke later still keep their hold.
+
 ## 2.6.1
 
 ### Patch Changes

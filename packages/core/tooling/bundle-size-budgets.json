@@ -404,14 +404,29 @@
     "per-subscriber identity checks on resources/updated (an SSE frame filter on listen streams) and RFC 6570",
     "template-variable decoding. All of it is reachable from createMcpServer, tasks included although they are",
     "opt-in (a lazy import() of mcp/tasks.ts would move most of it out of the eager chunk). +5% headroom:",
-    "  mcp-server: 30650 / 10700 -> 44550 / 15550 (measured 42413 / 14798)"
+    "  mcp-server: 30650 / 10700 -> 44550 / 15550 (measured 42413 / 14798)",
+    "",
+    "RAISED FOR 2.6.2 (four fixes, no new export; published 2.6.1 measured through the same pipeline):",
+    "every wire says how its turn ended, the pump fails a stream that ended before that, hidden thinking",
+    "and hosted tools count as a start, and an abort ends the buffered loop: core +1476 / +568 B, edge",
+    "+1477 / +636 B. internal/not-run.ts, the one rule for what is not billed, is a 539 B chunk that the",
+    "native bundles' native-request and memory-pipeline features share, so it is weighed in both.",
+    "Over-budget entries only, by the rule above (+1% above 100 KB, +5% below):",
+    "  core: 188300 / 58600 -> 190550 / 59650 (measured 188637 / 59044)",
+    "  edge: 183300 / 57000 -> 185550 / 57900 (measured 183688 / 57291)",
+    "  evolve: 214350 / 67550 -> 216450 / 68400 (measured 214289 / 67674)",
+    "  skills-learning (lazy): 109650 / 33300 -> 111600 / 34050 (measured 110474 / 33688)",
+    "  native-agent/native-request lazy: 3400 / 1650 -> 4050 / 2050 (measured 3851 / 1924)",
+    "  native-agent/memory-pipeline lazy: 13100 / 5400 -> 13750 / 5800 (measured 13081 / 5512)",
+    "  native-swarm/native-request lazy: 3400 / 1650 -> 4050 / 2050 (measured 3851 / 1924)",
+    "  native-swarm/memory-pipeline lazy: 13100 / 5400 -> 13750 / 5800 (measured 13081 / 5512)"
   ],
   "bundles": {
     "core": {
       "from": "@deuz-sdk/core",
       "exports": ["streamChat", "generateText", "generateObject", "createClient"],
-      "maxRawBytes": 188300,
-      "maxGzipBytes": 58600,
+      "maxRawBytes": 190550,
+      "maxGzipBytes": 59650,
       "maxLazyRawBytes": 22500,
       "maxLazyGzipBytes": 8450,
       "legacyLazyEntryPoint": "resolve",
@@ -451,8 +466,8 @@
     "edge": {
       "from": "@deuz-sdk/core/edge",
       "exports": ["streamChat", "generateText", "generateObject", "createApprovalSigner"],
-      "maxRawBytes": 183300,
-      "maxGzipBytes": 57000,
+      "maxRawBytes": 185550,
+      "maxGzipBytes": 57900,
       "maxLazyRawBytes": 22500,
       "maxLazyGzipBytes": 8450,
       "legacyLazyEntryPoint": "resolve",
@@ -549,8 +564,8 @@
       "lazyFeatures": {
         "native-request": {
           "entryPoint": "native-request",
-          "maxRawBytes": 3400,
-          "maxGzipBytes": 1650
+          "maxRawBytes": 4050,
+          "maxGzipBytes": 2050
         },
         "usage-cost": {
           "entryPoint": "usage-cost",
@@ -559,8 +574,8 @@
         },
         "memory-pipeline": {
           "entryPoint": "memory-pipeline",
-          "maxRawBytes": 13100,
-          "maxGzipBytes": 5400
+          "maxRawBytes": 13750,
+          "maxGzipBytes": 5800
         },
         "sdk-v2": {
           "entryPoint": "sdk-v2",
@@ -620,8 +635,8 @@
       "lazyFeatures": {
         "native-request": {
           "entryPoint": "native-request",
-          "maxRawBytes": 3400,
-          "maxGzipBytes": 1650
+          "maxRawBytes": 4050,
+          "maxGzipBytes": 2050
         },
         "usage-cost": {
           "entryPoint": "usage-cost",
@@ -630,8 +645,8 @@
         },
         "memory-pipeline": {
           "entryPoint": "memory-pipeline",
-          "maxRawBytes": 13100,
-          "maxGzipBytes": 5400
+          "maxRawBytes": 13750,
+          "maxGzipBytes": 5800
         },
         "sdk-v2": {
           "entryPoint": "sdk-v2",
@@ -709,8 +724,8 @@
         "applySearchReplace",
         "parseEvolveBlocks"
       ],
-      "maxRawBytes": 214350,
-      "maxGzipBytes": 67550,
+      "maxRawBytes": 216450,
+      "maxGzipBytes": 68400,
       "maxLazyRawBytes": 22500,
       "maxLazyGzipBytes": 8450,
       "legacyLazyEntryPoint": "resolve",
@@ -947,8 +962,8 @@
       "exports": ["proposeSkillFromRun"],
       "maxRawBytes": 19750,
       "maxGzipBytes": 7450,
-      "maxLazyRawBytes": 109650,
-      "maxLazyGzipBytes": 33300
+      "maxLazyRawBytes": 111600,
+      "maxLazyGzipBytes": 34050
     },
     "memory-versioned-sqlite": {
       "from": "@deuz-sdk/core/memory/versioned/sqlite",

@@ -69,7 +69,7 @@ await generateText({ model, prompt: '…', timeout: 20_000 });
 
 | Layer | Scope | Default when unset |
 | --- | --- | --- |
-| `ttftMs` | One model call: time to the **first content byte**. Cleared once content arrives, so a slow-but-alive stream is fine. | `60_000` |
+| `ttftMs` | One model call: time to the **first content byte**. Cleared once content arrives, so a slow-but-alive stream is fine, or once [hidden thinking or a hosted tool](/docs/advanced/resilience#timeout-layers) begins (2.6.2). | `60_000` |
 | `totalMs` | One model call: hard ceiling on that whole response. | `300_000` |
 | `stepMs` | One agentic step end-to-end — the model call **plus** the tool executions it triggered. | unbounded |
 | `toolMs` | One tool `execute`. | unbounded |

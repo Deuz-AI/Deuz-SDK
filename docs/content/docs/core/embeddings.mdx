@@ -215,8 +215,8 @@ console.log(execution.ledger.get('ingest-42')?.actual.tokens); // 7: the provide
   under a new id.
 - A response without token counts leaves the estimate held as `unknown`.
 - A failed call is released only when nothing could have been billed (a single
-  request answered 400, 401, 403, 404, 422 or 429); otherwise its estimate stays
-  held as `unknown`.
+  request the provider [did not run](/docs/modules/budgets#open-holds)); otherwise
+  its estimate stays held as `unknown`.
 - Without `accounting` the call is exactly the 2.3 call, request for request.
 
 See [Unaccounted calls](/docs/modules/budgets#unaccounted-calls-24) for the

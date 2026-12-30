@@ -200,9 +200,10 @@ model it wraps. `deuz()` takes only `v4` models and throws
 - **Streaming settles at the end.** A stream holds its estimate until its
   `finish` part arrives. A stream that ends, errors or is cancelled before it
   keeps the estimate charged (fail closed), since the provider may have billed it.
-- **Failed calls.** A failure with status 400, 401, 403, 404, 422 or 429 releases
-  the hold; any other failure keeps the estimate charged. Use the store's
-  `holds()` and `sweep()` to reconcile such holds.
+- **Failed calls.** A failure with status 400, 401, 403, 404, 413, 422, 429, 503
+  or 529 releases the hold: the provider did not run the call. Any other failure
+  keeps the estimate charged. Use the store's `holds()` and `sweep()` to
+  reconcile such holds.
 - **Not provider-enforced.** Deuz decides whether to send a call; it cannot stop
   a provider from billing a call that was sent.
 - **Settlement failures do not fail the call.** When the store fails to settle
