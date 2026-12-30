@@ -8,6 +8,8 @@ export default defineConfig({
     // Live smoke tests hit real provider endpoints and cost money. They run
     // only through `npm run test:live`, never as part of `npm test` or CI.
     exclude: ['**/node_modules/**', '**/dist/**', 'test/live/**'],
+    // Tests that start a process or write a SQLite file can take over 5 s on a busy machine.
+    testTimeout: 30_000,
     // Type-level surface lock runs via `npm run test:types`.
     typecheck: {
       enabled: false,

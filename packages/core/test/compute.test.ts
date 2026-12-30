@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -331,25 +331,34 @@ describe('createNodeSandbox — a timeout or abort kills the whole process tree 
   let dir: string;
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'deuz-tree-'));
-    // Writes `marker` after 1.5 s unless it is killed first.
+    // Writes the time to `beat` ten times a second for as long as it lives (20 s at most).
     await writeFile(
       join(dir, 'late.cjs'),
-      "setTimeout(()=>require('fs').writeFileSync(require('path').join(__dirname,'marker'),'x'),1500)",
+      "setInterval(()=>require('fs').writeFileSync(require('path').join(__dirname,'beat'),String(Date.now())),100);setTimeout(()=>process.exit(),20000)",
     );
   });
   afterAll(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
   });
   beforeEach(async () => {
-    await rm(join(dir, 'marker'), { force: true });
+    await rm(join(dir, 'beat'), { force: true });
   });
 
-  const markerWritten = async (): Promise<boolean> => {
-    await new Promise((resolve) => setTimeout(resolve, 2_500));
-    return stat(join(dir, 'marker')).then(
-      () => true,
-      () => false,
-    );
+  /**
+   * Whether `late.cjs` lives on: its beat has not stopped for two seconds within ten.
+   * No fixed moment, because starting `taskkill` alone took over two on a busy machine.
+   */
+  const livesOn = async (): Promise<boolean> => {
+    let beat = '';
+    let since = Date.now();
+    for (const end = since + 10_000; Date.now() < end; ) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const now = await readFile(join(dir, 'beat'), 'utf8').catch(() => '');
+      if (now !== beat) since = Date.now();
+      else if (Date.now() - since >= 2_000) return false;
+      beat = now;
+    }
+    return true;
   };
 
   it('runShell: the program the shell started dies with it', async () => {
@@ -358,12 +367,12 @@ describe('createNodeSandbox — a timeout or abort kills the whole process tree 
       timeoutMs: 500,
     });
     expect(res.timedOut).toBe(true);
-    expect(await markerWritten()).toBe(false);
-  }, 15_000);
+    expect(await livesOn()).toBe(false);
+  }, 30_000);
 
-  // On Windows libuv already ends a node child's own children with it (a
-  // kill-on-close job object), so this one discriminates on POSIX; the runShell
-  // case above, where cmd.exe starts the program, discriminates on both.
+  // On Windows some Node versions end a node child's own children with it (a
+  // kill-on-close job object of libuv; Node 26 does not), so there only the
+  // runShell case above, where cmd.exe starts the program, is sure to discriminate.
   it('runCode: a child the code spawned dies with it on abort', async () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 500);
@@ -374,8 +383,8 @@ describe('createNodeSandbox — a timeout or abort kills the whole process tree 
       signal: controller.signal,
     });
     expect(res.timedOut).toBe(true);
-    expect(await markerWritten()).toBe(false);
-  }, 15_000);
+    expect(await livesOn()).toBe(false);
+  }, 30_000);
 });
 
 describe('createNodeSandbox — runShell cwd stays inside the sandbox root (H3)', () => {
