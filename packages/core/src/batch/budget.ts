@@ -12,6 +12,7 @@ import { adoptReservation } from '../budget-ledger';
 import { EMPTY_USAGE, withTotal } from '../core/metering';
 import { reserveAllInContext } from '../execution-policy';
 import { createTokenEstimator } from '../internal/estimate-tokens';
+import { neverConnected, NOT_RUN } from '../internal/not-run';
 import { wireOutputCap } from '../internal/output-cap';
 import { firstRunReport } from '../internal/run-ledger';
 import type { CallWarning } from '../types/methods';
@@ -25,13 +26,6 @@ import type { BatchHold, BatchJob } from './types';
 
 /** The reservation kind of a batch hold in the ledger. */
 const KIND = 'batch';
-
-/**
- * Statuses that prove the provider refused the request without running it, as
- * for a native call: the hold is released. Any other failure may have been
- * billed, so the hold stays, unknown.
- */
-const REFUSED = new Set([400, 401, 403, 404, 422, 429]);
 
 /** How a request's hold closes. */
 export type HoldClose =
@@ -175,8 +169,8 @@ export async function reserveHolds(
 
 /**
  * Close every hold of a submission that failed. While nothing could have
- * created the batch, or the provider refused the batch call, they are
- * released; otherwise the batch may exist and run, so they stay, unknown.
+ * created the batch, or the provider refused the batch call or never got it,
+ * they are released; otherwise the batch may exist and run, so they stay, unknown.
  * A close that fails leaves its hold reserved (fail-closed) for a sweep.
  */
 export async function closeAfterFailure(
@@ -185,8 +179,8 @@ export async function closeAfterFailure(
   failure: { readonly error: unknown; readonly mayExist: boolean },
   deps: ResolvedDependencies,
 ): Promise<void> {
-  const status = (failure.error as { statusCode?: unknown } | null)?.statusCode;
-  const release = !failure.mayExist || (typeof status === 'number' && REFUSED.has(status));
+  const { statusCode, cause } = (failure.error ?? {}) as { statusCode?: number; cause?: unknown };
+  const release = !failure.mayExist || NOT_RUN.has(statusCode ?? 0) || neverConnected(cause);
   for (const hold of holds) {
     try {
       await (release ? execution.ledger.release(hold.id) : execution.ledger.markUnknown(hold.id));
@@ -201,7 +195,7 @@ export async function closeAfterFailure(
 
 /** How a per-request provider error closes its hold. */
 export const closeForStatus = (status: number | undefined): HoldClose =>
-  status !== undefined && REFUSED.has(status) ? { kind: 'release' } : { kind: 'unknown' };
+  status !== undefined && NOT_RUN.has(status) ? { kind: 'release' } : { kind: 'unknown' };
 
 /**
  * Close one request's hold. A hold the ledger does not know (a context that

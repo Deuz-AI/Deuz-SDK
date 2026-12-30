@@ -5,9 +5,9 @@
  * usage priced by Deuz's price table, and a cost receipt.
  *
  * Accounting follows core's native requests (`internal/native-request.ts`):
- * a failure whose HTTP status proves the provider billed nothing (400, 401,
- * 403, 404, 422, 429) releases the hold; any other failure keeps the estimate
- * held (fail closed), since the provider may have billed it.
+ * a failure whose HTTP status proves the provider did not run the call (it
+ * refused the request, or was out of capacity) releases the hold; any other
+ * failure keeps the estimate held (fail closed), since it may have been billed.
  */
 import type {
   LanguageModelV4,
@@ -46,8 +46,11 @@ export const DEFAULT_BREAKER_THRESHOLD = 5;
 /** How long an open breaker fails fast, in ms (core's `BREAKER_COOLDOWN_MS`). */
 export const DEFAULT_BREAKER_COOLDOWN_MS = 30_000;
 
-/** Statuses after which the provider billed nothing, so the hold is released (as in core). */
-const NOT_BILLED = new Set([400, 401, 403, 404, 422, 429]);
+/**
+ * Statuses that say the call was not run, so nothing is billed and the hold is
+ * released (core's `NOT_RUN`; 413, 503 and 529 since 2.6.2).
+ */
+const NOT_BILLED = new Set([400, 401, 403, 404, 413, 422, 429, 503, 529]);
 
 /**
  * Where the budget lives. Without `store` the bounds are in-process: they

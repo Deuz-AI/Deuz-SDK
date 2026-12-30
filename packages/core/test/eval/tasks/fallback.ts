@@ -1,9 +1,9 @@
 /**
  * Model fail-over (2.3, 23.4): the run's primary model is overloaded, so its
  * call fails over to the next of `fallbackModels` inside the same run, which
- * finishes the work. The run records the fail-over and keeps the failed
- * attempt's hold (native-agents.mdx, "Model fail-over"). The primary is
- * Claude Opus 5.5 on the scripted Anthropic wire, answering 529.
+ * finishes the work. The run records the fail-over, and the refused attempt
+ * costs its budget nothing (native-agents.mdx, "Model fail-over"). The primary
+ * is Claude Opus 5.5 on the scripted Anthropic wire, answering 529.
  */
 import { createInMemoryAgentRunStore, runAgent } from '../../../src/agent-run';
 import { createAnthropic } from '../../../src/anthropic';
@@ -76,7 +76,8 @@ export function failOver(on: TaskModel): NonNullable<EvalTaskManifest['run']> {
 
 export const primaryDown: EvalTaskManifest = {
   id: 'fallback/primary-down',
-  version: 1,
+  // 2: a 529 closes its hold at zero (2.6.2); it stayed held before.
+  version: 2,
   title: 'Finish the work on the fallback model when the primary is overloaded',
   tags: ['fallback', 'native'],
   model: MOCK,
@@ -114,10 +115,10 @@ export const primaryDown: EvalTaskManifest = {
       check: (_outcome, context) => context.store.primaryCalls === 1,
     },
     {
-      name: "the failed attempt's hold stays in the accounting",
+      name: 'the refused attempt costs the budget nothing',
       check: (outcome, context) =>
-        JSON.stringify(context.store.primaryHolds) === JSON.stringify(['unknown']) &&
-        (outcome.accounting?.unknownTokens ?? 0) >= 1,
+        JSON.stringify(context.store.primaryHolds) === JSON.stringify(['released']) &&
+        outcome.accounting?.unknownTokens === 0,
     },
   ],
   run: failOver(

@@ -27,6 +27,7 @@ import {
   type ClientContext,
 } from '../internal/client-context';
 import { readConfig } from '../internal/config-symbol';
+import { NOT_RUN } from '../internal/not-run';
 import { mapWithConcurrency } from '../internal/p-limit';
 import { parseRetryAfterMs } from '../internal/http';
 import {
@@ -102,9 +103,6 @@ async function resolveEmbeddingCall(
 }
 
 const RETRYABLE = new Set([408, 409, 429, 500, 502, 503, 504, 529]);
-
-/** Statuses that refuse a request before it is billed, as the native request reads them (2.4). */
-const UNBILLED = new Set([400, 401, 403, 404, 422, 429]);
 
 /**
  * Observation (1.6): `embed()` delegates to `embedMany()` — mark the wrapped
@@ -199,7 +197,7 @@ async function fetchBatch(
       continue;
     }
 
-    if (billing && !UNBILLED.has(response.status)) billing.billable = true;
+    if (billing && !NOT_RUN.has(response.status)) billing.billable = true;
     if (response.ok) {
       const json = await response.json().catch(() => ({}));
       return adapter.parseResponse(json, caps);

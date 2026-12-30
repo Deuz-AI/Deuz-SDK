@@ -159,6 +159,11 @@ describe('embedding accounting', () => {
     expect(await run(() => Response.json({ error: { message: 'busy' } }, { status: 429 }))).toBe(
       'released',
     );
+    // Too large to run, and out of capacity (2.6.2): the rule of a model call.
+    for (const status of [413, 503, 529])
+      expect(await run(() => Response.json({ error: { message: 'no' } }, { status }))).toBe(
+        'released',
+      );
     expect(await run(() => Response.json({ error: { message: 'down' } }, { status: 500 }))).toBe(
       'unknown',
     );

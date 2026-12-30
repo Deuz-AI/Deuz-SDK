@@ -515,7 +515,7 @@ export function runStream(
           res = await call.fetch(url, { ...init, signal });
         } catch (raw) {
           timeout.clear();
-          await settleReservation();
+          if (!(await native?.releaseUnsent(raw))) await settleReservation();
           const err = withAbortReason(raw, timeout.signal, internal.failSignal);
           if (err instanceof TimeoutError || isUserAbort(err, userSignal, internal.failSignal))
             throw err;

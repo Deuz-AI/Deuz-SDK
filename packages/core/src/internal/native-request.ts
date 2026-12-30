@@ -3,6 +3,7 @@ export { assertExecutionPolicy } from '../execution-policy';
 import { EMPTY_USAGE, withTotal } from '../core/metering';
 import { getCapabilities } from '../core/registry';
 import { createTokenEstimator } from './estimate-tokens';
+import { neverConnected, NOT_RUN } from './not-run';
 import { wireOutputCap } from './output-cap';
 import { firstRunReport } from './run-ledger';
 import { unpricedModelWarning } from './unpriced';
@@ -94,6 +95,12 @@ export function createNativeRequest(
           'and the call has a budget; pass maxOutputTokens to raise it.',
       }
     : undefined;
+  /** Closes the current reservation at zero. */
+  const release = async (): Promise<void> => {
+    if (!reservationId) return;
+    await execution.ledger.release(reservationId);
+    reservationId = undefined;
+  };
   return {
     assert,
     /** The options the request is built from: the call's own, or with the cap above. */
@@ -188,12 +195,16 @@ export function createNativeRequest(
       }
     },
     async rejectResponse(status: number): Promise<void> {
-      const id = reservationId;
-      if (!id) return;
-      await ([400, 401, 403, 404, 422, 429].includes(status)
-        ? execution.ledger.release(id)
-        : execution.ledger.markUnknown(id));
+      if (NOT_RUN.has(status)) return release();
+      if (!reservationId) return;
+      await execution.ledger.markUnknown(reservationId);
       reservationId = undefined;
+    },
+    /** Closes the reservation of a request that never left (2.6.2); false for any other failure. */
+    async releaseUnsent(error: unknown): Promise<boolean> {
+      if (!neverConnected(error)) return false;
+      await release();
+      return true;
     },
     remaining(): number | undefined {
       return execution.policy.deadlineAt === undefined

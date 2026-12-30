@@ -220,6 +220,54 @@ describe('batch holds at submit', () => {
     ]);
   });
 
+  it.each([413, 503, 529])(
+    'releases the holds when the batch call answers %i (2.6.2)',
+    async (status) => {
+      const execution = createExecutionContext({ budget: { usd: 5 } });
+      const refusing = createAnthropic({
+        apiKey: 'k',
+        fetch: async () => new Response('{}', { status }),
+      })('claude-haiku-5-5');
+      const client = createBatchClient({
+        model: refusing,
+        execution,
+        deps: { priceProvider: prices },
+      });
+      await expect(client.submit([{ id: 'a', prompt: 'x' }])).rejects.toMatchObject({
+        statusCode: status,
+      });
+      expect(execution.ledger.snapshot().reservations.map((entry) => entry.state)).toEqual([
+        'released',
+      ]);
+    },
+  );
+
+  it('releases the holds when the batch call never reached the provider (2.6.2)', async () => {
+    const execution = createExecutionContext({ budget: { usd: 5 } });
+    const unreachable = createAnthropic({
+      apiKey: 'k',
+      fetch: async () => {
+        throw Object.assign(new TypeError('fetch failed'), {
+          cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+            code: 'ENOTFOUND',
+            syscall: 'getaddrinfo',
+          }),
+        });
+      },
+    })('claude-haiku-5-5');
+    const client = createBatchClient({
+      model: unreachable,
+      execution,
+      deps: { priceProvider: prices },
+    });
+    await expect(client.submit([{ id: 'a', prompt: 'x' }])).rejects.toMatchObject({
+      name: 'NetworkError',
+    });
+    expect(execution.ledger.snapshot().reservations.map((entry) => entry.state)).toEqual([
+      'released',
+    ]);
+  });
+
   it('keeps the holds as unknown when the batch call may have reached the provider', async () => {
     const execution = createExecutionContext({ budget: { usd: 5 } });
     const broken = createAnthropic({
@@ -356,6 +404,7 @@ describe('batch settlement', () => {
       { id: 'ok', prompt: 'x' },
       { id: 'bad', prompt: 'y' },
       { id: 'busy', prompt: 'z' },
+      { id: 'down', prompt: 'z' },
       { id: 'stop', prompt: 'w' },
       { id: 'late', prompt: 'v' },
       { id: 'blank', prompt: 'u' },
@@ -371,6 +420,10 @@ describe('batch settlement', () => {
         type: 'errored',
         error: { type: 'error', error: { type: 'overloaded_error', message: 'x' } },
       },
+      down: {
+        type: 'errored',
+        error: { type: 'error', error: { type: 'api_error', message: 'x' } },
+      },
       stop: { type: 'canceled' },
       late: { type: 'expired' },
       blank: { type: 'succeeded', message: withoutUsage },
@@ -383,10 +436,11 @@ describe('batch settlement', () => {
     const cost = priceUsage('claude-haiku-5-5', usage(2000, 1000), PRICES_2026, { tier: 'batch' });
     expect(hold('ok')).toMatchObject({ state: 'settled', actual: { tokens: 3000, usd: cost } });
     expect(results.ok!.costUsd).toBe(cost);
-    // Refused by the provider: never billed.
+    // Refused by the provider, or turned away (2.6.2): never billed.
     expect(hold('bad').state).toBe('released');
+    expect(hold('busy').state).toBe('released');
     // A server-side failure may have been billed: the hold stays, unknown.
-    expect(hold('busy').state).toBe('unknown');
+    expect(hold('down').state).toBe('unknown');
     expect(hold('stop').state).toBe('released');
     expect(hold('late').state).toBe('released');
     // A reply without usage: its cost is unknown (F02).
@@ -631,14 +685,14 @@ describe('resuming after a restart', () => {
     const job = await a.batch.submit([
       { id: 'ok', prompt: 'x', executionEstimate: { tokens: 1000, usd: 0.2 } },
       { id: 'late', prompt: 'y', executionEstimate: { tokens: 1000, usd: 0.2 } },
-      { id: 'busy', prompt: 'z', executionEstimate: { tokens: 1000, usd: 0.2 } },
+      { id: 'down', prompt: 'z', executionEstimate: { tokens: 1000, usd: 0.2 } },
     ]);
     server.finish(job.id, {
       ok: ok(200, 100),
       late: { type: 'expired' },
-      busy: {
+      down: {
         type: 'errored',
-        error: { type: 'error', error: { type: 'overloaded_error', message: 'x' } },
+        error: { type: 'error', error: { type: 'api_error', message: 'x' } },
       },
     });
 
@@ -657,9 +711,9 @@ describe('resuming after a restart', () => {
     expect(hold('ok').state).toBe('settled');
     expect(hold('late').state).toBe('released');
     // A server-side failure may have been billed: its hold stays, at its estimate.
-    expect(hold('busy')).toMatchObject({ state: 'unknown', reservation: { usd: 0.2 } });
+    expect(hold('down')).toMatchObject({ state: 'unknown', reservation: { usd: 0.2 } });
     const cost = priceUsage('claude-haiku-5-5', usage(200, 100), PRICES_2026, { tier: 'batch' })!;
-    // The store: the billed request, the hold kept for `busy` and B's own work, each once.
+    // The store: the billed request, the hold kept for `down` and B's own work, each once.
     expect((await budgetStore.usage('org:1')).usd).toBeCloseTo(cost + 0.2 + 1, 12);
   });
 

@@ -184,6 +184,28 @@ describe('deuz() with generateText', () => {
     expect(await store.usage('u')).toEqual({ tokens: 0, usd: 0 });
   });
 
+  it.each([
+    [413, 0],
+    [503, 0],
+    [529, 0],
+    [500, 1],
+  ])('a %i keeps %i holds: only a call that may have run stays charged', async (status, holds) => {
+    const store = createInMemoryBudgetStore();
+    const model = deuz(
+      new MockLanguageModelV4({
+        modelId: 'gpt-5-mini',
+        doGenerate: async () => {
+          throw apiError(status);
+        },
+      }),
+      { budget: { store, scopes: [{ key: 'u', limits: { usd: 1 } }] } },
+    );
+    await expect(generateText({ model, prompt: 'Hi', maxRetries: 0 })).rejects.toBeInstanceOf(
+      APICallError,
+    );
+    expect(await store.holds!({ before: Number.MAX_SAFE_INTEGER })).toHaveLength(holds);
+  });
+
   it('fails over to the next model on a 5xx before the first byte', async () => {
     const receipts: DeuzCostReceipt[] = [];
     const hops: string[] = [];

@@ -22,7 +22,7 @@ import type {
 } from '../../../src/types/agent-run';
 import type { PriceProvider } from '../../../src/types/deps';
 import type { EvalTaskContext, EvalTaskManifest } from '../../../src/testing';
-import { claudeTurn, overloaded } from '../../fixtures/wire-turns';
+import { claudeTurn, overloaded, serverError } from '../../fixtures/wire-turns';
 import {
   TURN,
   claudeOn,
@@ -90,7 +90,7 @@ const holdsOf = (envelope: AgentRunEnvelope | undefined, modelId: string) =>
 
 export const providerFallback: EvalTaskManifest = {
   id: 'fault/provider-fallback',
-  version: 1,
+  version: 2,
   title:
     'The model fails after a tool effect; the process dies between the failed attempt and the fallback',
   tags: ['fault', 'native', 'fallback'],
@@ -163,7 +163,8 @@ export const providerFallback: EvalTaskManifest = {
     );
     context.store.calls = { primary: primary.wire.calls(), fallback: fallback.calls() };
     context.store.fallbackSawEffect = fallback.bodies()[0]?.includes('charge done') === true;
-    context.store.billedCalls = primary.wire.calls() + fallback.calls();
+    // The 529 ran nothing, so it billed nothing (2.6.2).
+    context.store.billedCalls = primary.wire.calls() - 1 + fallback.calls();
     return {
       ...resumed.result,
       recovery:
@@ -187,7 +188,7 @@ const scopes = [{ key: 'team:ops', limits: { usd: 0.05 } }];
 
 export const fallbackBudgetSettlement: EvalTaskManifest = {
   id: 'fault/fallback-budget-settlement',
-  version: 1,
+  version: 2,
   title: 'A fail-over to a model with no price under a USD budget, then a crash and a resume',
   tags: ['fault', 'native', 'fallback', 'budget'],
   model: CLAUDE,
@@ -271,9 +272,10 @@ export const fallbackBudgetSettlement: EvalTaskManifest = {
   async run(context) {
     const durable = createInMemoryAgentRunStore();
     const budgets = createInMemoryBudgetStore();
+    // A 500 may come after the model ran, so its attempt stays held.
     const primary = claudeOn('claude-opus-5-5', [
       claudeTurn([{ type: 'tool_use', id: 'toolu_1', name: 'charge', json: '{}' }], 'tool_use'),
-      overloaded,
+      serverError,
     ]);
     // A replayed step gets the same answer: the request asks for the notice
     // until its result is in the history.

@@ -331,7 +331,7 @@ describe('native fail-over: model change rules', () => {
 
 describe('native fail-over: budget, policy and binding', () => {
   it('counts the failed attempt in the shared budget and never exceeds it', async () => {
-    const primary = claude('claude-opus-5-5', [overloaded]);
+    const primary = claude('claude-opus-5-5', [serverError]);
     const fallback = gpt('gpt-5.2', [openaiTurn({ text: 'never' })]);
     const result = await runAgent({
       model: primary.model,
@@ -345,6 +345,23 @@ describe('native fail-over: budget, policy and binding', () => {
     expect(result.status).toBe('failed');
     expect(result.accounting?.committed.tokens).toBe(15);
     expect(fallback.wire.calls()).toBe(0);
+  });
+
+  it('leaves the fallback the room of an attempt the provider turned away (2.6.2)', async () => {
+    const primary = claude('claude-opus-5-5', [overloaded]);
+    const fallback = gpt('gpt-5.2', [openaiTurn({ text: 'answer from B' })]);
+    const result = await runAgent({
+      model: primary.model,
+      fallbackModels: [fallback.model],
+      maxRetries: 0,
+      prompt: 'x',
+      budget: { tokens: 20 },
+      executionEstimate: { tokens: 15 },
+    });
+    // A 529 ran nothing: only the fallback's own usage is counted.
+    expect(result).toMatchObject({ status: 'completed', output: 'answer from B' });
+    expect(result.accounting?.committed.tokens).toBe(result.accounting?.spent.tokens);
+    expect(result.accounting?.unknownTokens).toBe(0);
   });
 
   it('a child run spends its failed attempt in the parent ledger and obeys the parent policy', async () => {
