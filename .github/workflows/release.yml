@@ -88,11 +88,12 @@ jobs:
         # reached npm while core did not. The job goes green only when all of them
         # are there. This also runs when the publish step failed, to say which package
         # is missing and how to finish the release. The registry lags behind a
-        # publish, so it looks again for a few minutes.
+        # publish (core took about eight minutes in 2.6.0 and 2.6.1), so it looks
+        # again for up to 15 minutes.
         if: ${{ !cancelled() && steps.publish.outcome != 'skipped' }}
         shell: bash
         env:
-          ATTEMPTS: 20
+          ATTEMPTS: 60
           DELAY_SECONDS: 15
           # Look the way any user would: anonymously, without the token in the
           # .npmrc setup-node wrote.

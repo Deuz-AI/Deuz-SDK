@@ -178,10 +178,11 @@ describe('release.yml', () => {
     const id = steps[publishing]?.id;
     expect(id).toBeTruthy();
     expect(steps[confirming]?.if).toContain(`steps.${id}.outcome`);
-    // "Retry for a few minutes": the registry lags behind a successful publish.
+    // The registry lags behind a successful publish: core took about eight minutes
+    // in 2.6.0 and 2.6.1, and both jobs failed after five (2.6.2).
     const { ATTEMPTS, DELAY_SECONDS } = steps[confirming]?.env ?? {};
     const budget = Number(ATTEMPTS) * Number(DELAY_SECONDS);
-    expect(budget).toBeGreaterThanOrEqual(120);
+    expect(budget).toBeGreaterThanOrEqual(600);
     expect(budget).toBeLessThanOrEqual(900);
   });
 });
