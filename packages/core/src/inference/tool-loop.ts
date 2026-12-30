@@ -8,6 +8,7 @@ import type { ResolvedMcpRuntime } from '../mcp/resolve';
 import { runOneStep, blocksToolDispatch, type OneStep } from './run-step';
 import { EMPTY_USAGE, withTotal } from '../core/metering';
 import { resolveDependencies } from '../internal/resolve-deps';
+import { resolveSignal } from '../internal/resolve-call';
 import { createStepTimeout, resolveTimeouts, type StepTimeoutHandle } from '../core/timeout';
 import type { ObservationRuntime } from '../internal/observe-runtime';
 import {
@@ -183,6 +184,8 @@ export async function runToolLoop(
   // inner runStream resolves them from the same `options.timeout`), `toolMs` to
   // loop-shared's executeTools.
   const timeouts = resolveTimeouts(options.timeout);
+  /** The caller's own cancel (2.6.2), read as the streaming twin reads it. */
+  const userSignal = resolveSignal(options);
   /** The CURRENT step's deadline — undefined (zero cost) when stepMs is unset. */
   let stepTimeout: StepTimeoutHandle | undefined;
   /**
@@ -719,6 +722,25 @@ export async function runToolLoop(
       lastStep = step;
       totalUsage = sumUsage(totalUsage, step.usage);
       calibrateCompaction(compactionRunner, estimatedAtCall, step.usage);
+
+      if (userSignal?.aborted || step.finishReason === 'aborted') {
+        // The streaming loop's rule (2.6.2): an abort cut this turn, so nothing
+        // of it is dispatched, judged, recorded or checkpointed. The result
+        // still carries the text that arrived.
+        lastStep = { ...step, finishReason: 'aborted' };
+        if (lo && stepSpan) {
+          emitStepCompleted(
+            lo,
+            options,
+            stepSpan,
+            stepIndex,
+            toStepResult(lastStep, [], [], steps.length),
+            undefined,
+            durableUsage(durable, totalUsage),
+          );
+        }
+        break;
+      }
 
       // *** GEMINI GUARD: continue on tool_use parts, NOT finishReason ***
       // A refused or cut-off turn arrives here too (2.3, F16): `runOneStep`

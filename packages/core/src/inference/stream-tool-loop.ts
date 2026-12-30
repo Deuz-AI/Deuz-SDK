@@ -1158,7 +1158,8 @@ export function runStreamToolLoop(
         let toolArgs: ToolArgMap = new Map();
         let toolOrder: string[] = [];
         let stepUsage: Usage = EMPTY_USAGE;
-        let stepFinish: FinishReason = 'stop';
+        // The model call ends in a `finish` part, an `error` part, or an abort (2.6.2).
+        let stepFinish: FinishReason = 'aborted';
         let stepPhase: string | undefined;
         /** The provider's finish detail for this step (2.3), e.g. refusal `stop_details`. */
         let stepFinishMeta: Record<string, unknown> | undefined;
@@ -1197,7 +1198,7 @@ export function runStreamToolLoop(
           toolArgs = new Map();
           toolOrder = [];
           stepUsage = EMPTY_USAGE;
-          stepFinish = 'stop';
+          stepFinish = 'aborted';
           stepPhase = undefined;
           stepFinishMeta = undefined;
           /** Set instead of failing when the rejection is a recoverable overflow. */
@@ -1373,7 +1374,7 @@ export function runStreamToolLoop(
           assistantMessage,
         };
 
-        if (userSignal?.aborted) {
+        if (userSignal?.aborted || stepFinish === 'aborted') {
           // No checkpoint here: the abort cut mid-step, and a checkpoint is
           // only honest at a completed boundary. The cut step still gets a
           // step.completed (finishReason 'aborted') — unlike onStepFinish,

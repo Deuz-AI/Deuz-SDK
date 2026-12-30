@@ -10,14 +10,17 @@ type ToolUsePart = Extract<Part, { type: 'tool_use' }>;
 
 /**
  * The finish-reason gate (2.3, F16): a turn the provider refused
- * (`content_filter`) or cut off (`length`) never dispatches its `tool_use` parts.
+ * (`content_filter`) or cut off (`length`) never dispatches its `tool_use` parts,
+ * and neither does one an abort cut (2.6.2, `aborted`).
  * Their arguments may be truncated JSON, and acting on a refused turn executes
  * work the provider declined to produce. Both loops consult this BEFORE any
  * guardrail, approval or execution, and neither re-drives such a turn through
  * `doneWhen` or `verifyStep`.
  */
 export function blocksToolDispatch(finishReason: FinishReason): boolean {
-  return finishReason === 'content_filter' || finishReason === 'length';
+  return (
+    finishReason === 'content_filter' || finishReason === 'length' || finishReason === 'aborted'
+  );
 }
 
 /** The stop explanation's one normalization, shared with the single-turn results (2.3). */
