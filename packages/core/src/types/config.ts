@@ -355,14 +355,17 @@ export interface CommonCallOptions {
    * `{ totalMs }`. The four layers are deliberately distinct scopes:
    *
    * - `ttftMs`  — PER MODEL CALL: time to the FIRST content byte. Cleared once
-   *               a content delta arrives (a slow-but-alive stream is fine).
+   *               a content delta arrives (a slow-but-alive stream is fine), or
+   *               once the model starts something it does not stream (2.6.2):
+   *               hidden thinking, a hosted tool.
    * - `totalMs` — PER MODEL CALL: hard ceiling on that one whole response.
    * - `stepMs`  — ONE AGENTIC STEP end-to-end: the model call PLUS the tool
    *               executions that step triggered.
    * - `toolMs`  — ONE tool `execute` (per call, not per step). `Tool.timeoutMs`
    *               overrides it for an individual tool.
    * - `chunkMs` — PER MODEL CALL (2.2): longest silence between two stream
-   *               parts once content is flowing. Unbounded when unset.
+   *               parts once content is flowing; the provider's keep-alive ping
+   *               ends a silence too (2.6.2). Unbounded when unset.
    *
    * Only the layers you set are overridden; the module defaults in
    * `src/core/timeout.ts` (`DEFAULT_TIMEOUTS`: ttft 60_000, total 300_000)

@@ -364,8 +364,9 @@ async function* parseStream(
   // Kept for the caller, never streamed as answer text.
   const refusals = new Map<string, string>();
   const refusalText = (): string => [...refusals.values()].join('');
+  let ended = false;
 
-  for await (const ev of parseSSE(body)) {
+  for await (const ev of parseSSE(body, ctx.readFailed)) {
     let data: ResponsesEvent;
     try {
       data = JSON.parse(ev.data) as ResponsesEvent;
@@ -391,6 +392,9 @@ async function* parseStream(
         }
         break;
       case 'response.output_item.added':
+        // Reasoning without a summary and a hosted tool stream nothing (2.6.2);
+        // a message item's first delta follows at once.
+        if (data.item?.type !== 'message') ctx.contentStarted?.();
         if (data.item?.type === 'function_call') {
           sawFunctionCall = true;
           const callId = data.item.call_id ?? data.item.id ?? '';
@@ -439,6 +443,7 @@ async function* parseStream(
         break;
       case 'response.completed':
       case 'response.incomplete':
+        ended = true;
         ctx.usageAvailable?.(
           typeof data.response?.usage?.input_tokens === 'number' &&
             typeof data.response.usage.output_tokens === 'number',
@@ -464,6 +469,8 @@ async function* parseStream(
 
   // The refusal rides the batch parser's key: `stopDetailsFrom` reads it as the stop's explanation.
   const refusal = refusalText();
+  // Without its terminal event the response was cut (2.6.2).
+  if (!ended && refusal === '') return;
   // A refusal stays a refusal when the stream ended without its terminal event,
   // as on the Chat wire: only a limit the provider reported outranks it.
   if (refusal !== '' && finishReason !== 'length') finishReason = 'content_filter';

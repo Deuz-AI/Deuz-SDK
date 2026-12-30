@@ -6,7 +6,7 @@ import type { CommonCallOptions } from '../types/config';
 import { TimeoutError } from '../errors';
 
 export interface TimeoutConfig {
-  /** Abort if the first content delta hasn't arrived in time. */
+  /** Abort if the first content hasn't arrived, or begun out of sight (2.6.2), in time. */
   ttftMs?: number;
   /** Hard ceiling on the whole request. */
   totalMs?: number;
@@ -98,11 +98,12 @@ export function combineSignals(signals: (AbortSignal | undefined)[]): AbortSigna
 export interface TimeoutHandle {
   /** Combined timeout signal to merge with the user signal. */
   signal: AbortSignal;
-  /** Call when the first content delta arrives — clears the ttft timer. */
+  /** Call when the first content arrives, or begins out of sight — clears the ttft timer. */
   firstByte(): void;
   /**
-   * Call right before reading the next stream part once content flows (2.2):
-   * re-arms the idle timer when `chunkMs` is set; otherwise does nothing.
+   * Call right before reading the next stream part once content flows (2.2),
+   * and on a sign of life between two parts (2.6.2): re-arms the idle timer when
+   * `chunkMs` is set; otherwise does nothing.
    */
   chunk(): void;
   /**

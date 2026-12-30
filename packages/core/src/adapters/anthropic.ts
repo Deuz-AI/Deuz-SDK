@@ -762,8 +762,11 @@ async function* parseStream(
     };
   };
 
-  for await (const ev of parseSSE(body)) {
-    if (ev.event === 'ping') continue;
+  for await (const ev of parseSSE(body, _ctx.readFailed)) {
+    if (ev.event === 'ping') {
+      _ctx.alive?.();
+      continue;
+    }
     let data: AnthropicEvent;
     try {
       data = JSON.parse(ev.data) as AnthropicEvent;
@@ -786,6 +789,9 @@ async function* parseStream(
     } else if (type === 'content_block_start') {
       const idx = data.index ?? 0;
       const block = data.content_block;
+      // Thinking is omitted by default and a server tool never streams (2.6.2);
+      // a text block's first delta follows at once.
+      if (block?.type !== 'text') _ctx.contentStarted?.();
       if (block?.type === 'thinking') {
         // A streamed block starts empty; its text and signature follow as
         // deltas. Anything the start already carries is part of the block.
@@ -885,7 +891,8 @@ async function* parseStream(
     }
   }
 
-  if (!finishEmitted) {
+  // The stop reason says the turn is over; without one the stream was cut (2.6.2).
+  if (!finishEmitted && stopReason !== null) {
     _ctx.usageAvailable?.(false);
     const notice = transformationWarning(inputTransformations);
     if (notice) yield notice;

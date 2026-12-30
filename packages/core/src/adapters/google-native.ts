@@ -385,7 +385,7 @@ async function* parseStream(
   let sawFunctionCall = false;
   let blocked: string | undefined;
 
-  for await (const ev of parseSSE(body)) {
+  for await (const ev of parseSSE(body, ctx.readFailed)) {
     // Gemini SSE has NO '[DONE]' sentinel — loop until the stream ends.
     let event: GeminiStreamEvent;
     try {
@@ -440,6 +440,9 @@ async function* parseStream(
       }
     }
   }
+
+  // Neither a finish reason nor a block: the stream was cut (2.6.2).
+  if (lastFinish === undefined && blocked === undefined) return;
 
   const finishReason = mapGeminiFinishReason(lastFinish, sawFunctionCall, blocked !== undefined);
   ctx.usageAvailable?.(

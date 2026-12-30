@@ -138,7 +138,11 @@ export class APICallError extends DeuzError {
   }
 }
 
-/** A transport/DNS/TLS failure before an HTTP response exists. */
+/**
+ * A transport/DNS/TLS failure before an HTTP response exists, or a response stream
+ * that ended before the answer was complete (2.6.2): the connection broke, or the
+ * body closed without saying how the turn ended.
+ */
 export class NetworkError extends APICallError {
   override readonly code = 'network_error';
   constructor(options: Omit<APICallErrorOptions, 'statusCode' | 'isRetryable'>) {

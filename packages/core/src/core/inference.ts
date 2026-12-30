@@ -362,6 +362,8 @@ export function runStream(
     // Circuit breaker (1.7, D6): keyed per provider:model, resolved per client
     // (G11). Set after resolveCall; consulted before the first attempt.
     let breakerKey: string | undefined;
+    /** The failure of a stream that ended before its turn did (2.6.2). */
+    let cut: NetworkError | undefined;
     try {
       const clientContext = readClientContext(options);
       const call = await resolveCall({
@@ -592,6 +594,12 @@ export function runStream(
       }
 
       let firstContent = false;
+      /** What broke the connection, when something did (2.6.2). */
+      let readFailure: unknown;
+      /** 2.6.2: a sign of life between two parts restarts the idle timer, as a part does. */
+      const alive = (): void => {
+        if (firstContent && finalFinish === undefined) timeout.chunk();
+      };
       try {
         for await (const part of adapter.parseStream(res.body, {
           usageAvailable: (available) => {
@@ -600,6 +608,17 @@ export function runStream(
           caps,
           generateId: deps.generateId,
           provider: call.provider,
+          contentStarted: () => {
+            timeout.firstByte();
+            alive();
+          },
+          alive,
+          readFailed: (raw) => {
+            const err = withAbortReason(raw, timeout.signal, internal.failSignal);
+            if (err instanceof TimeoutError || isUserAbort(err, userSignal, internal.failSignal))
+              throw err;
+            readFailure = raw;
+          },
         })) {
           // 2.2: the idle timer measures provider silence only, not the pump's own work.
           timeout.hold();
@@ -696,10 +715,18 @@ export function runStream(
       } finally {
         timeout.clear();
       }
+      if (finalFinish === undefined) {
+        // 2.6.2: nothing said the turn was over, so what arrived is not the answer.
+        throw (cut = new NetworkError({
+          message: `The response stream from provider '${call.provider}' ended before the answer was complete.`,
+          provider: call.provider,
+          ...(readFailure !== undefined ? { cause: readFailure } : {}),
+        }));
+      }
 
       const usage = withTotal(finalUsage ?? EMPTY_USAGE);
       await settleReservation();
-      const finishReason = finalFinish ?? 'stop';
+      const finishReason = finalFinish;
       usageDeferred.resolve(usage);
       finishDeferred.resolve(finishReason);
       stopDetailsDeferred.resolve(finalStopDetails);
@@ -816,8 +843,9 @@ export function runStream(
         return;
       }
       // Breaker bookkeeping (1.7, D6): count provider-health failures only —
-      // a threshold of consecutive ones opens the breaker for a cooldown.
-      if (breakerKey !== undefined && isBreakerCountable(err)) {
+      // a threshold of consecutive ones opens the breaker for a cooldown. A
+      // stream that was cut had answered (2.6.2), so it is not one of them.
+      if (breakerKey !== undefined && err !== cut && isBreakerCountable(err)) {
         try {
           const failures = ((await deps.breakerStore.get(breakerKey))?.failures ?? 0) + 1;
           const now = deps.clock.now();

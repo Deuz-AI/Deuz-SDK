@@ -46,11 +46,12 @@ const prices: PriceProvider = {
 /**
  * A mock model whose calls fail as `faults` says, by call number: `'break'`
  * cuts the response stream after its first event (a dropped connection; the
- * scripted response is used up), a status answers with that HTTP error.
+ * scripted response is used up), `'close'` ends the body there as if it were
+ * whole (a proxy that gave up), a status answers with that HTTP error.
  */
 function faulty(
   responses: MockResponse[],
-  faults: Record<number, 'break' | number>,
+  faults: Record<number, 'break' | 'close' | number>,
   onCall?: (call: number) => void,
 ) {
   const base = createMockModel({ responses });
@@ -66,14 +67,15 @@ function faulty(
         headers: { 'content-type': 'application/json' },
       });
     const response = await config.fetch!(input, init);
-    if (fault !== 'break') return response;
+    if (fault === undefined) return response;
     const text = await response.text();
     const cut = text.indexOf('\n\n') + 2;
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(encoder.encode(text.slice(0, cut)));
-        controller.error(new TypeError('terminated'));
+        if (fault === 'break') controller.error(new TypeError('terminated'));
+        else controller.close();
       },
     });
     return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
@@ -169,52 +171,58 @@ describe('which failures are transient (retryableCause)', () => {
 });
 
 describe('retryFailed (2.3): a run that failed in transit goes on', () => {
-  it('re-enters a run whose model stream broke off, from its last checkpoint', async () => {
-    const store = createInMemoryAgentRunStore();
-    const effects: string[] = [];
-    const { model, calls } = faulty([chargeCall, chargeCall, { text: 'done' }], { 1: 'break' });
-    const options = {
-      model,
-      prompt: 'charge',
-      tools: charging(effects),
-      session: { store, runId: 'r', scope: 't' },
-      deps: { priceProvider: prices },
-    };
-    const first = await runAgent(options);
-    expect(first).toMatchObject({ status: 'failed', error: { message: 'terminated' } });
-    const failed = await store.load('r');
-    // Recorded additively: a 2.2 reader sees the same failed envelope.
-    expect(failed).toMatchObject({
-      version: 1,
-      phase: 'terminal',
-      result: first,
-      retry: { cause: 'model-call', phase: 'running' },
-    });
-    // No default change: a resume returns the failure.
-    expect(await resumeAgent(options)).toEqual(first);
-    expect(calls()).toBe(1);
+  it.each([
+    ['broke off', 'break'],
+    ['ended early (2.6.2)', 'close'],
+  ] as const)(
+    're-enters a run whose model stream %s, from its last checkpoint',
+    async (_, fault) => {
+      const store = createInMemoryAgentRunStore();
+      const effects: string[] = [];
+      const { model, calls } = faulty([chargeCall, chargeCall, { text: 'done' }], { 1: fault });
+      const options = {
+        model,
+        prompt: 'charge',
+        tools: charging(effects),
+        session: { store, runId: 'r', scope: 't' },
+        deps: { priceProvider: prices },
+      };
+      const first = await runAgent(options);
+      expect(first).toMatchObject({ status: 'failed', error: { code: 'network_error' } });
+      const failed = await store.load('r');
+      // Recorded additively: a 2.2 reader sees the same failed envelope.
+      expect(failed).toMatchObject({
+        version: 1,
+        phase: 'terminal',
+        result: first,
+        retry: { cause: 'model-call', phase: 'running' },
+      });
+      // No default change: a resume returns the failure.
+      expect(await resumeAgent(options)).toEqual(first);
+      expect(calls()).toBe(1);
 
-    const retried = await resumeAgent({ ...options, retryFailed: true });
-    expect(retried).toMatchObject({ status: 'completed', output: 'done' });
-    // The broken turn's call never ran; the retried turn's ran once.
-    expect(effects).toEqual(['charge']);
-    expect(calls()).toBe(3);
-    const done = (await store.load('r'))!;
-    expect(done.retry).toBeUndefined();
-    // The broken call stays held at its estimate, once; each retried call is
-    // reserved and settled on its own.
-    expect(done.execution!.ledger.reservations.map((entry) => entry.state)).toEqual([
-      'unknown',
-      'settled',
-      'settled',
-    ]);
-    expect(retried.accounting).toMatchObject({ unknownTokens: 1 });
-    // The failed call counts as a model step.
-    expect(retried.modelSteps).toBe(3);
-    // A run that did not fail ignores the option.
-    expect(await resumeAgent({ ...options, retryFailed: true })).toEqual(retried);
-    expect(calls()).toBe(3);
-  });
+      const retried = await resumeAgent({ ...options, retryFailed: true });
+      expect(retried).toMatchObject({ status: 'completed', output: 'done' });
+      // The broken turn's call never ran; the retried turn's ran once.
+      expect(effects).toEqual(['charge']);
+      expect(calls()).toBe(3);
+      const done = (await store.load('r'))!;
+      expect(done.retry).toBeUndefined();
+      // The broken call stays held at its estimate, once; each retried call is
+      // reserved and settled on its own.
+      expect(done.execution!.ledger.reservations.map((entry) => entry.state)).toEqual([
+        'unknown',
+        'settled',
+        'settled',
+      ]);
+      expect(retried.accounting).toMatchObject({ unknownTokens: 1 });
+      // The failed call counts as a model step.
+      expect(retried.modelSteps).toBe(3);
+      // A run that did not fail ignores the option.
+      expect(await resumeAgent({ ...options, retryFailed: true })).toEqual(retried);
+      expect(calls()).toBe(3);
+    },
+  );
 
   it('re-enters through resumeStreamAgent too, streaming only the retried leg', async () => {
     const store = createInMemoryAgentRunStore();
@@ -338,7 +346,7 @@ describe('retryFailed (2.3): a run that failed in transit goes on', () => {
       })),
     });
     // The model call after the denial broke off.
-    expect(denied).toMatchObject({ status: 'failed', error: { message: 'terminated' } });
+    expect(denied).toMatchObject({ status: 'failed', error: { code: 'network_error' } });
     expect((await store.load('deny'))!.retry).toEqual({ cause: 'model-call', phase: 'running' });
     // The denial was recorded before that call: the retry does not wait for the
     // approval again, and it never asks the model about the call twice.
@@ -372,7 +380,7 @@ describe('retryFailed (2.3): a run that failed in transit goes on', () => {
       ...options,
       clientToolResults: [{ toolCallId: 'a1', output: 'blue' }],
     });
-    expect(applied).toMatchObject({ status: 'failed', error: { message: 'terminated' } });
+    expect(applied).toMatchObject({ status: 'failed', error: { code: 'network_error' } });
     const retried = await resumeAgent({ ...options, retryFailed: true });
     expect(retried).toMatchObject({ status: 'completed', output: 'blue' });
     expect(calls()).toBe(3);

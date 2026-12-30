@@ -73,6 +73,18 @@ export interface ParseContext {
   generateId: () => string;
   /** Actual provider id from the model descriptor (important for compat wires). */
   provider: string;
+  /**
+   * The connection broke (2.6.2). Throws when the caller's abort or one of our own
+   * timeouts did it; otherwise the events end here, as for a body that closed.
+   */
+  readFailed?: (error: unknown) => void;
+  /**
+   * The model began something the stream does not show (2.6.2): omitted thinking, a
+   * hosted tool. It ends the wait for the first content (`timeout.ttftMs`).
+   */
+  contentStarted?: () => void;
+  /** The provider said the connection is alive, without content (2.6.2). */
+  alive?: () => void;
 }
 
 export interface ErrorContext {
@@ -89,7 +101,11 @@ export interface ErrorContext {
 export interface Adapter {
   /** Canonical context → a concrete HTTP request for this wire. */
   buildRequest(ctx: BuildContext): AdapterRequest;
-  /** Raw SSE body → canonical StreamPart iterable (the only stream consumers see). */
+  /**
+   * Raw SSE body → canonical StreamPart iterable (the only stream consumers see).
+   * `finish` is yielded only once the wire said how the turn ended (2.6.2): a body
+   * that ends before that ends the iteration without one, and the call fails.
+   */
   parseStream(body: ReadableStream<Uint8Array>, ctx: ParseContext): AsyncIterable<StreamPart>;
   /** Map a non-2xx response (or in-stream error envelope) to a typed DeuzError. */
   mapError(status: number, body: unknown, headers: Headers, ctx?: ErrorContext): DeuzError;

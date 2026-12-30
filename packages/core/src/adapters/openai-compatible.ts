@@ -500,9 +500,13 @@ async function* parseStream(
   // The model's refusal (2.3): kept for the caller, never streamed as answer text.
   let refusal = '';
   const toolIdByIndex = new Map<number, string>();
+  let done = false;
 
-  for await (const ev of parseSSE(body)) {
-    if (ev.data === '[DONE]') break;
+  for await (const ev of parseSSE(body, _ctx.readFailed)) {
+    if (ev.data === '[DONE]') {
+      done = true;
+      break;
+    }
     let chunk: OpenAIChunk;
     try {
       chunk = JSON.parse(ev.data) as OpenAIChunk;
@@ -537,6 +541,10 @@ async function* parseStream(
     }
     if (choice.finish_reason) finish = choice.finish_reason;
   }
+
+  // Neither a finish reason nor `[DONE]`: the stream was cut (2.6.2). A refusal
+  // that arrived stays one, as on the Responses wire.
+  if (finish === undefined && !done && refusal === '') return;
 
   _ctx.usageAvailable?.(
     typeof lastUsage?.prompt_tokens === 'number' && typeof lastUsage.completion_tokens === 'number',

@@ -2,13 +2,15 @@
 // price of the usage the adapter reported, the legacy loop's cost (its `cost`
 // parts), a single-turn call's `cost` part and the native ledger's totals — on
 // cached and uncached turns, and they are all unknown together when the
-// provider reported no usage or the stream ended before its usage arrived.
+// provider reported no usage or the stream ended before its usage arrived. A
+// stream that was cut also fails the call (2.6.2): no usage is reported at all.
 import { describe, expect, it } from 'vitest';
 import { generateText, streamChat } from '../src/generate';
 import { createAnthropic } from '../src/anthropic';
 import { createOpenAI, createOpenAIResponses } from '../src/openai';
 import { createGoogleNative } from '../src/google';
 import { createExecutionContext } from '../src/execution-policy';
+import { NetworkError } from '../src/errors';
 import { createPriceProvider } from '../src/pricing';
 import { sseEvents, sseResponse } from './fixtures/sse';
 import type { LanguageModel, Provider } from '../src/types/model';
@@ -215,19 +217,22 @@ async function paths(wire: string, fixture: Fixture) {
   const singleCosts = costs(await drain(single.fullStream));
 
   const execution = createExecutionContext({ budget: { usd: 100 } });
-  await generateText({
+  const native = generateText({
     model: modelFor(wire, fixture),
     prompt: 'hi',
     execution,
     deps: { priceProvider },
   });
+  if (fixture === 'partial stream') await expect(native).rejects.toBeInstanceOf(NetworkError);
+  else await native;
   const totals = execution.ledger.totals();
 
-  expect(reported).toHaveLength(1);
-  const [{ usage, meta }] = reported as [{ usage: Usage; meta: UsageMeta }];
+  expect(reported).toHaveLength(fixture === 'partial stream' ? 0 : 1);
+  const [call] = reported;
+  const usage = call && call.meta.usageAvailable !== false ? call.usage : undefined;
   return {
-    available: meta.usageAvailable !== false,
-    price: meta.usageAvailable === false ? undefined : await priceProvider.priceUsage(MODEL, usage),
+    available: usage !== undefined,
+    price: usage && (await priceProvider.priceUsage(MODEL, usage)),
     legacy: legacyCosts.at(-1),
     single: singleCosts.at(-1),
     ledger: totals.unknownUsd === 0 ? totals.spent.usd : undefined,

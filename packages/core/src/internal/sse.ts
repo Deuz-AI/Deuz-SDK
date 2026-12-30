@@ -7,6 +7,10 @@
  *
  * `id:` lines follow the SSE spec: the last seen id is sticky and stamped on
  * every subsequent event (the Deuz wire v2 resume cursor). `retry:` is ignored.
+ *
+ * `onReadError` says what a failed read means (2.6.2): when it returns, the events
+ * end as if the body had closed there; what it throws ends the iteration instead.
+ * Without it, the read's own error does.
  */
 export interface SSEEvent {
   event?: string;
@@ -15,7 +19,10 @@ export interface SSEEvent {
   id?: string;
 }
 
-export async function* parseSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<SSEEvent> {
+export async function* parseSSE(
+  body: ReadableStream<Uint8Array>,
+  onReadError?: (error: unknown) => void,
+): AsyncGenerator<SSEEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
@@ -84,9 +91,13 @@ export async function* parseSSE(body: ReadableStream<Uint8Array>): AsyncGenerato
 
   try {
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      const read = await reader.read().catch((error: unknown) => {
+        if (!onReadError) throw error;
+        onReadError(error);
+        return undefined;
+      });
+      if (read === undefined || read.done) break;
+      buffer += decoder.decode(read.value, { stream: true });
       for (;;) {
         const line = takeLine(false);
         if (line === undefined) break;
