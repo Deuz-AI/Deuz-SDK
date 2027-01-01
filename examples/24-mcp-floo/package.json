@@ -1,0 +1,17 @@
+{
+  "name": "@deuz-examples/24-mcp-floo",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A Deuz loop using Floo's remote MCP server to list, deploy and inspect production web apps.",
+  "scripts": {
+    "dev": "node --experimental-strip-types index.ts"
+  },
+  "dependencies": {
+    "@deuz-sdk/core": "^2.5.0",
+    "@modelcontextprotocol/client": "^2.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0"
+  }
+}
